@@ -1,0 +1,26 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1f2328; }
+main { max-width: 960px; margin: 0 auto; padding: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.meta { color: #59636e; font-size: 0.9rem; }
+.error { color: #b42318; }
+
+.tree, .tree ul { list-style: none; padding-left: 1.25rem; border-left: 1px solid #d0d7de; }
+.tree { padding-left: 0.5rem; }
+.tree li { margin: 0.35rem 0; }
+.tree summary { cursor: pointer; }
+.detail { padding: 0.25rem 0 0.5rem 1rem; }
+
+.type { font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: #eef1f4; }
+.type-generation { background: #e7f0ff; }
+.type-tool { background: #fff4e0; }
+.type-evaluator { background: #eaf7ee; }
+
+.status { font-size: 0.8rem; font-weight: 600; }
+.status-ok { color: #1a7f37; }
+.status-error { color: #b42318; }
+.status-running { color: #9a6700; }
+
+.badge { margin-left: 0.5rem; font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: #fff1c2; color: #7a5200; }
+
+.text-block .label { font-size: 0.8rem; font-weight: 600; margin-top: 0.5rem; }
+.text-block pre { background: #f6f8fa; padding: 0.5rem; border-radius: 4px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; max-height: 24rem; }

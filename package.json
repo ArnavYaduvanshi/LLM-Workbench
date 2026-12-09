@@ -10,8 +10,9 @@
     "dev": "concurrently -n api,web \"node --watch --env-file-if-exists=.env server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
-    "test": "node --test",
-    "hello": "node --env-file=.env scripts/hello-gemini.js"
+    "test": "node --test test/*.test.js",
+    "hello": "node --env-file=.env scripts/hello-gemini.js",
+    "demo-trace": "node scripts/demo-trace.js"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
