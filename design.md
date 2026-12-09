@@ -237,6 +237,8 @@ Decisions made during the build that refine or change the first draft.
 | Extraction items keep a plausible wrong answer in `starter_files["answer.json"]` | Gives extraction a starter that must fail, like the code items |
 | Extraction checks use one rule per field in `tests`: `text` (case and whitespace normalised, strings only) or `exact` | Names should not fail on capitalisation. Dates, times and numbers must follow the format the prompt states, because following the format is part of the task |
 | A Markdown code fence around the whole extraction answer is removed before parsing; prose around it is `bad_format` | Models often fence JSON even when told not to. Prose still breaks "return only a JSON object" |
+| Steps 5 and 6 use the 3 draft items; 5 to 7 more are added at the start of step 7, before the full run, for 8 to 10 in total | The prompt format, answer parsing and retry feedback are settled on 3 items first, which is cheaper to change and uses less model quota |
+| Repeats stay at 3 per item and setup | Repeats measure run-to-run variation on the same item; the paired comparison counts items, so more items help more than more repeats |
 
 **Known limitations**
 
@@ -247,4 +249,5 @@ Decisions made during the build that refine or change the first draft.
 - **Best-effort sandbox.** See section 9. The Worker removes network APIs, runs under a CSP that blocks network and script loading, and is killed after 2 s, but it is not a security boundary like a container. Not covered: memory exhaustion (a huge allocation can crash the tab before the timeout), and CPU use within the 2 s.
 - **The grader shares a realm with the code.** Code under test runs in the same JavaScript realm as the harness. The harness keeps private copies of the builtins it compares with, and hides its own functions, but code that patches other builtins (for example `Array.prototype`) could still interfere with the tests. This is best effort against an unlikely attack, not a guarantee.
 - **The CSP depends on the browser.** The blocking was verified in Chromium (Edge). Other browsers should apply a worker's own CSP header too, but this has not been tested.
+- **Small dataset.** With 8 to 10 items the comparison demonstrates the method rather than proving a difference. For example, if B fixes 5 items and breaks none, the exact McNemar p-value is still about 0.06, and a 70% pass rate over 30 runs has a Wilson interval of about 52% to 83%.
 - **Dataset edits change history.** Editing an item in `datasets/v1.json` also changes it for experiments that already ran. Give an item a new id when its meaning changes.
