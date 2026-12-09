@@ -3,7 +3,11 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ping, createExperiment, getTrace, getObservations, listDatasets, getDataset } from './db.js';
+import {
+  ping, createExperiment, getTrace, getObservations, getScores, listDatasets, getDataset,
+  datasetExists, setupExists, listSetups, listExperiments, getExperimentRow, getExperimentTraces,
+} from './db.js';
+import { llmHandler } from './llmRoute.js';
 import { buildSandboxScript, SANDBOX_CSP } from './sandboxScript.js';
 import { createIngestToken } from './tokens.js';
 import { ingestBatch, MAX_EVENTS } from './ingest.js';
@@ -13,23 +17,36 @@ import { requireIngestToken } from './middleware/ingestAuth.js';
 
 const distDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
-// Body of POST /api/experiments: { note?, model? }. More fields arrive with datasets and setups.
-function validateExperimentBody(req, res, next) {
-  const body = req.body ?? {};
-  if (typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'body must be an object' });
-  for (const key of Object.keys(body)) {
-    if (!['note', 'model'].includes(key)) return res.status(400).json({ error: `unknown field ${key}` });
-  }
-  if (body.note != null && (typeof body.note !== 'string' || body.note.length > 500)) {
-    return res.status(400).json({ error: 'note must be a string of at most 500 characters' });
-  }
-  if (body.model != null && (typeof body.model !== 'string' || body.model.length > 100)) {
-    return res.status(400).json({ error: 'model must be a string of at most 100 characters' });
-  }
-  next();
+// Body of POST /api/experiments: { dataset_id?, setup_id?, note? }.
+// dataset_id and setup_id come together (a real run) or not at all (e.g. the demo trace).
+// The model is not accepted from the client: the server records the one it calls.
+function validateExperimentBody(db) {
+  return (req, res, next) => {
+    const body = req.body ?? {};
+    const bad = (error) => res.status(400).json({ error });
+    if (typeof body !== 'object' || Array.isArray(body)) return bad('body must be an object');
+    for (const key of Object.keys(body)) {
+      if (!['note', 'dataset_id', 'setup_id'].includes(key)) return bad(`unknown field ${key}`);
+    }
+    if (body.note != null && (typeof body.note !== 'string' || body.note.length > 500)) {
+      return bad('note must be a string of at most 500 characters');
+    }
+    if ((body.dataset_id == null) !== (body.setup_id == null)) return bad('give both dataset_id and setup_id, or neither');
+    if (body.dataset_id != null && (!Number.isInteger(body.dataset_id) || !datasetExists(db, body.dataset_id))) {
+      return bad('unknown dataset_id');
+    }
+    if (body.setup_id != null && (!Number.isInteger(body.setup_id) || !setupExists(db, body.setup_id))) {
+      return bad('unknown setup_id');
+    }
+    next();
+  };
 }
 
-export function createApp({ db, ingestSecret, experimentsDailyCap, now = () => Date.now() }) {
+const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : NaN);
+
+export function createApp({
+  db, ingestSecret, experimentsDailyCap, llm = null, llmDailyCap = 20, now = () => Date.now(),
+}) {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
@@ -44,15 +61,33 @@ export function createApp({ db, ingestSecret, experimentsDailyCap, now = () => D
   // Validation runs before the cap, so a malformed request does not use up the day's quota.
   app.post(
     '/api/experiments',
-    validateExperimentBody,
+    validateExperimentBody(db),
     dailyCap({ db, name: 'experiments', limit: experimentsDailyCap, now }),
     (req, res) => {
-      const { note = null, model = null } = req.body ?? {};
-      const id = createExperiment(db, { note, model, started_at: new Date(now()).toISOString() });
+      const { note = null, dataset_id = null, setup_id = null } = req.body ?? {};
+      const model = dataset_id == null ? null : llm?.model ?? null;
+      const id = createExperiment(db, { dataset_id, setup_id, model, note, started_at: new Date(now()).toISOString() });
       const { token, expiresAt } = createIngestToken(id, ingestSecret, now());
       res.status(201).json({ id, token, expires_at: new Date(expiresAt).toISOString() });
     },
   );
+
+  app.get('/api/experiments', (req, res) => {
+    res.json({ experiments: listExperiments(db) });
+  });
+
+  app.get('/api/experiments/:id', (req, res) => {
+    const experiment = getExperimentRow(db, parseId(req.params.id));
+    if (!experiment) return res.status(404).json({ error: 'experiment not found' });
+    res.json({ experiment, traces: getExperimentTraces(db, experiment.id) });
+  });
+
+  // The same token as ingest: model calls are tied to a capped, server-created experiment.
+  app.post('/api/llm', requireIngestToken({ db, secret: ingestSecret, now }), llmHandler({ db, llm, dailyCap: llmDailyCap, now }));
+
+  app.get('/api/setups', (req, res) => {
+    res.json({ setups: listSetups(db) });
+  });
 
   app.post('/api/ingest', requireIngestToken({ db, secret: ingestSecret, now }), (req, res) => {
     const events = req.body?.events;
@@ -79,7 +114,7 @@ export function createApp({ db, ingestSecret, experimentsDailyCap, now = () => D
   app.get('/api/traces/:id', (req, res) => {
     const trace = getTrace(db, req.params.id);
     if (!trace) return res.status(404).json({ error: 'trace not found' });
-    res.json({ trace, observations: buildTree(getObservations(db, trace.id)) });
+    res.json({ trace, observations: buildTree(getObservations(db, trace.id)), scores: getScores(db, trace.id) });
   });
 
   // Unknown /api paths get a JSON 404 instead of the React page.
