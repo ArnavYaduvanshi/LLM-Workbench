@@ -8,3 +8,9 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
+    envVars:
+      # Render creates a random value once; it is never stored in the repo.
+      - key: INGEST_SECRET
+        generateValue: true
+      - key: EXPERIMENTS_DAILY_CAP
+        value: "20"
