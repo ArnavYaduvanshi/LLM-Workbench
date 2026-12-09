@@ -24,7 +24,7 @@ export default function RunPage() {
         setSetupId(runnable[0]?.id ?? null);
         setDataset(ds);
       })
-      .catch((err) => setState((s) => ({ ...s, error: err.message })));
+      .catch((err) => setState((s) => ({ ...s, error: `Could not load the setups and dataset: ${err.message}` })));
   }, []);
 
   const calls = dataset ? dataset.items.length * repeats : 0;

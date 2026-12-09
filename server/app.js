@@ -117,8 +117,11 @@ export function createApp({
     res.json({ trace, observations: buildTree(getObservations(db, trace.id)), scores: getScores(db, trace.id) });
   });
 
-  // Unknown /api paths get a JSON 404 instead of the React page.
-  app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
+  // Unknown /api paths get a JSON 404 instead of the React page. The message names the
+  // request: a common cause is a page built from newer code than the running server.
+  app.use('/api', (req, res) => res.status(404).json({
+    error: `no API route for ${req.method} ${req.originalUrl} (if the page is newer than the server, restart the server)`,
+  }));
 
   // The sandbox Worker script, with a CSP that blocks all network access from inside it.
   app.get('/sandbox-worker.js', (req, res) => {
