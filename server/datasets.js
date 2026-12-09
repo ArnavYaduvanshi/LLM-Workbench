@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { upsertDataset, upsertDatasetItem } from './db.js';
+import { MATCH_MODES } from '../client/src/sandbox/evaluators.js';
 
 const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DATASET_FILES = [path.join(rootDir, 'datasets', 'v1.json')];
@@ -34,6 +35,13 @@ export function checkDatasetShape(data) {
       if (!isObject(item.expected_json)) return `${where}: expected_json must be an object`;
       if (typeof item.reference_solution !== 'string') return `${where}: reference_solution must be JSON text`;
       if (typeof item.starter_files['answer.json'] !== 'string') return `${where}: starter_files needs answer.json`;
+      // For extraction, tests are the field rules: exactly one { field, match } per expected key.
+      const fields = Object.keys(item.expected_json);
+      const rules = item.tests;
+      const rulesOk = Array.isArray(rules) && rules.length === fields.length
+        && rules.every((r) => fields.includes(r?.field) && MATCH_MODES.includes(r?.match))
+        && new Set(rules.map((r) => r.field)).size === fields.length;
+      if (!rulesOk) return `${where}: tests must give one { field, match: "text" | "exact" } per expected_json key`;
     } else {
       const testsOk = Array.isArray(item.tests) && item.tests.length > 0
         && item.tests.every((t) => typeof t?.name === 'string' && typeof t?.code === 'string');

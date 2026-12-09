@@ -45,7 +45,7 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - `observations.parent_id` must point to an observation that already exists in the same trace (checked at ingest), which makes cycles impossible.
 - `experiments.dataset_id` and `setup_id` have no foreign keys until the datasets and setups tables exist.
 - `daily_counters(day, name, count)` backs the daily-cap middleware (`server/middleware/dailyCap.js`). Days are UTC.
-- `datasets` and `dataset_items` follow the design columns. Item ids are integers that are fixed in `datasets/v1.json`. `reference_solution` holds a file map for code items, or the answer text for extraction. For extraction, `starter_files["answer.json"]` is a plausible wrong answer that the checker must reject.
+- `datasets` and `dataset_items` follow the design columns. Item ids are integers that are fixed in `datasets/v1.json`. `reference_solution` holds a file map for code items, or the answer text for extraction. For extraction, `starter_files["answer.json"]` is a plausible wrong answer that the checker must reject, and `tests` holds one rule `{ field, match }` per expected key. A `text` rule compares strings ignoring case, surrounding whitespace and repeated whitespace. An `exact` rule must match exactly; use it for dates, times and other formats the prompt states, and for numbers. If the whole answer is one Markdown code fence, the fence is removed before JSON parsing; prose around the JSON is still `bad_format`.
 - The dataset import (`server/datasets.js`) upserts by id on every start, so the committed file is the source of truth. It never runs code. `npm test` validates every item (the starter must fail, the reference must pass).
 
 ## Ingest protocol
