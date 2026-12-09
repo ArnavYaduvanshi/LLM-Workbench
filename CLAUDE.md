@@ -21,7 +21,10 @@ The full design is in `LLM_Workbench_Design_Document.pdf`. Treat it as the sourc
 - Frontend: React (Vite) single-page app
 - Backend: Node.js with Express, which also serves the built React files (one deployable service)
 - Database: SQLite via better-sqlite3
-- Model provider: one stable Flash-class model through the Gemini API, called only from the server
+- Model provider: one stable Flash-class model through the Gemini API, called only from the server (`GEMINI_MODEL`, currently `gemini-3.8-flash`), called with plain `fetch` (no SDK)
+- Hosting: Render free web service (`render.yaml`). Vercel was rejected: serverless instances cannot share or keep a SQLite file. Postgres may replace SQLite later; keeping all SQL in `server/db.js` keeps that switch contained.
+- Node 22.x, pinned in `engines`. better-sqlite3 is pinned to 12.x: 13.2.0 segfaulted on Windows/Node 22 on the first `new Database()`.
+- One root `package.json` with `server/` and `client/` folders.
 
 ## Architecture rules
 

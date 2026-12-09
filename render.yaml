@@ -1,0 +1,10 @@
+# Render Blueprint: one free web service running Express, which also serves the React build.
+services:
+  - type: web
+    name: llm-workbench
+    runtime: node
+    plan: free
+    # --include=dev so Vite (a devDependency) is present for the build step.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
