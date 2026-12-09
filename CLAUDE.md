@@ -1,0 +1,56 @@
+# LLM Workbench
+
+A small, Langfuse-inspired platform for tracing and evaluating LLM apps and agents. It records runs as trace trees, ingests events in batches, runs experiments over a dataset of validated tasks, scores them with code evaluators, and compares experiments side by side.
+
+The full design is in `LLM_Workbench_Design_Document.pdf`. Treat it as the source of truth for scope, architecture, data model, API and eval method. If the code and the document disagree, stop and ask which one is right.
+
+## How to work with me
+
+- Build one step at a time, in the order of the "Build steps" table in the design document.
+- Before each step, tell me your plan in a few lines and wait for my go-ahead. Do not write code before I approve the plan.
+- Implement only what that step needs. Do not add features, abstractions or dependencies I did not ask for.
+- Stop when the step's "done when" check passes. Show me how to verify it, then wait.
+- Do not start Tier 2 until Tier 1 is deployed and working. Do not touch Tier 3.
+- When a design decision is open, give me two or three options with tradeoffs and let me choose. Do not decide for me.
+- If my plan has a flaw or could break something, say so plainly before building it.
+- Explain non-obvious code when I ask. Keep files small and readable, since I need to explain and change this code myself.
+- When you fix a bug, tell me the cause, not just the fix, and add a test that would have caught it.
+
+## Stack
+
+- Frontend: React (Vite) single-page app
+- Backend: Node.js with Express, which also serves the built React files (one deployable service)
+- Database: SQLite via better-sqlite3
+- Model provider: one stable Flash-class model through the Gemini API, called only from the server
+
+## Architecture rules
+
+- The runner is a client of the platform. It never writes to the database directly. It emits traces through the tracing client and `/api/ingest`.
+- The tracing client queues events in memory, flushes in batches (by timer or size), retries with backoff, caps the queue, and never throws into the caller.
+- Generated code runs only in a browser Web Worker with `fetch`, `XMLHttpRequest`, `WebSocket` and `importScripts` removed and a hard timeout enforced with `terminate()`.
+- All SQL lives in one data-access module. Routes call it and contain no SQL.
+- A dataset item is accepted only if its starter code fails its tests and its reference solution passes them.
+- Setups (`single_shot`, `retry_loop`, `tool_agent`) share one run interface. The item lifecycle (open trace, attempt, grade, score, close) is one shared skeleton.
+- Use a design pattern only where it makes the code simpler.
+
+## Security rules
+
+- Never commit secrets. `.gitignore` (including `.env`) comes before the first commit, and `.env.example` holds placeholders only.
+- Secrets live in environment variables: `GEMINI_API_KEY`, `DAILY_CAP`, `INGEST_SECRET`.
+- `/api/llm` accepts only known dataset items, caps message count and size, adds the system prompt on the server, and enforces the daily call limit.
+- `/api/ingest` accepts only traces tied to an experiment the server created, through a short-lived token, and caps batch size and text length.
+- Cap the stored text size per observation.
+- Never log or print API keys.
+
+## Data and evals
+
+- Datasets, setups, prompt versions and saved experiments with their traces are committed as a seed JSON and imported on startup when the database is empty. The import must be idempotent.
+- Failure categories: `syntax_error`, `runtime_error`, `wrong_output`, `timeout`, `bad_format`, `step_limit`, `api_error`.
+- Report pass rate with a Wilson interval. Compare experiments item by item with a regression diff and a paired test (McNemar). Describe results in plain words and state limits.
+
+## Conventions
+
+- Validate all request bodies on the server. Return clear error messages and correct status codes.
+- Add a test for each piece of logic that can silently go wrong (the sandbox, the checker, the retry loop, the batching client).
+- Keep commits small, one logical change each, with a clear message.
+- Update this file and the design document when a decision changes.
