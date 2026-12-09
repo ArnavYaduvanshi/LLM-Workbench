@@ -1,6 +1,20 @@
 import { useEffect, useState } from 'react';
+import TraceView from './TraceView.jsx';
 
+// No router library: the only routes so far are "/" and "/traces/:id".
 export default function App() {
+  const traceMatch = window.location.pathname.match(/^\/traces\/([^/]+)\/?$/);
+  return (
+    <main>
+      <h1>
+        <a href="/">LLM Workbench</a>
+      </h1>
+      {traceMatch ? <TraceView id={decodeURIComponent(traceMatch[1])} /> : <Home />}
+    </main>
+  );
+}
+
+function Home() {
   const [health, setHealth] = useState('checking...');
 
   useEffect(() => {
@@ -10,10 +24,5 @@ export default function App() {
       .catch(() => setHealth('API unreachable'));
   }, []);
 
-  return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem' }}>
-      <h1>LLM Workbench</h1>
-      <p>Status: {health}</p>
-    </main>
-  );
+  return <p>Status: {health}</p>;
 }
