@@ -1,6 +1,7 @@
 // Entry point: reads configuration from the environment and starts the server.
 import { openDb } from './db.js';
 import { createApp } from './app.js';
+import { importDatasets } from './datasets.js';
 
 function fail(message) {
   console.error(message);
@@ -18,6 +19,8 @@ if (!Number.isInteger(experimentsDailyCap) || experimentsDailyCap < 0) {
   fail('EXPERIMENTS_DAILY_CAP must be a whole number of 0 or more.');
 }
 
-const app = createApp({ db: openDb(), ingestSecret, experimentsDailyCap });
+const db = openDb();
+importDatasets(db); // idempotent: safe on every start
+const app = createApp({ db, ingestSecret, experimentsDailyCap });
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => console.log(`LLM Workbench listening on port ${port}`));
