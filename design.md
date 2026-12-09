@@ -235,6 +235,8 @@ Decisions made during the build that refine or change the first draft.
 | Task files are validated in Node `worker_threads` during `npm test`, and generated code runs only in the browser Worker | Node cannot run a browser Worker. Validating there catches a broken item on every test run, and the server never runs model output |
 | Dataset import upserts by id on every start | The committed `datasets/v1.json` stays the source of truth while items are being written |
 | Extraction items keep a plausible wrong answer in `starter_files["answer.json"]` | Gives extraction a starter that must fail, like the code items |
+| Extraction checks use one rule per field in `tests`: `text` (case and whitespace normalised, strings only) or `exact` | Names should not fail on capitalisation. Dates, times and numbers must follow the format the prompt states, because following the format is part of the task |
+| A Markdown code fence around the whole extraction answer is removed before parsing; prose around it is `bad_format` | Models often fence JSON even when told not to. Prose still breaks "return only a JSON object" |
 
 **Known limitations**
 

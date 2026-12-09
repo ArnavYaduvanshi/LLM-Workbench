@@ -97,6 +97,32 @@
       "starter_files": {
         "answer.json": "{\"room\":\"Orchid\",\"date\":\"2025-03-05\",\"start\":\"14:00\",\"end\":\"15:30\",\"attendees\":11,\"booked_by\":\"Priya Nair\"}"
       },
+      "tests": [
+        {
+          "field": "room",
+          "match": "text"
+        },
+        {
+          "field": "date",
+          "match": "exact"
+        },
+        {
+          "field": "start",
+          "match": "exact"
+        },
+        {
+          "field": "end",
+          "match": "exact"
+        },
+        {
+          "field": "attendees",
+          "match": "exact"
+        },
+        {
+          "field": "booked_by",
+          "match": "text"
+        }
+      ],
       "expected_json": {
         "room": "Juniper",
         "date": "2025-03-05",

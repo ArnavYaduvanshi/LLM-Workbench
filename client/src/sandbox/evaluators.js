@@ -4,20 +4,42 @@ import { deepEqual } from './harness.js';
 
 const CODE_TYPES = ['code_writing', 'bug_fixing'];
 
-// Extraction: the answer is JSON text. Each expected key is one check, and extra keys fail.
-export function checkExtraction(answerText, expected) {
+export const MATCH_MODES = ['text', 'exact'];
+
+// Models often wrap JSON in a Markdown fence (```json ... ```). If the WHOLE answer is
+// one fenced block, return what is inside it; otherwise return the text unchanged, so
+// prose around the JSON still counts as bad_format (the prompt asks for JSON only).
+export function stripCodeFence(text) {
+  const match = /^\s*```[\w-]*[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```\s*$/.exec(text);
+  return match ? match[1] : text;
+}
+
+// "text": strings compared ignoring case, leading/trailing space and repeated spaces.
+// "exact": the value must match exactly (used for formats the prompt states, and numbers).
+const normalizeText = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+function fieldMatches(actual, expected, mode) {
+  if (mode === 'text') {
+    return typeof actual === 'string' && typeof expected === 'string' && normalizeText(actual) === normalizeText(expected);
+  }
+  return deepEqual(actual, expected);
+}
+
+// Extraction: the answer is JSON text. rules is [{ field, match }], one per expected key.
+// Each rule is one check, and extra keys fail.
+export function checkExtraction(answerText, expected, rules) {
   let answer;
   try {
-    answer = JSON.parse(answerText);
+    answer = JSON.parse(stripCodeFence(answerText));
   } catch {
     return { passed: false, category: 'bad_format', results: [], logs: '', error: 'answer is not valid JSON' };
   }
   if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) {
     return { passed: false, category: 'bad_format', results: [], logs: '', error: 'answer must be a JSON object' };
   }
-  const results = Object.keys(expected).map((key) => {
-    const ok = deepEqual(answer[key], expected[key]);
-    return { name: key, ok, error: ok ? null : `expected ${JSON.stringify(expected[key])}, got ${JSON.stringify(answer[key])}` };
+  const results = rules.map(({ field, match }) => {
+    const ok = fieldMatches(answer[field], expected[field], match);
+    const how = match === 'text' ? ' (ignoring case and spacing)' : '';
+    return { name: field, ok, error: ok ? null : `expected ${JSON.stringify(expected[field])}${how}, got ${JSON.stringify(answer[field])}` };
   });
   const extra = Object.keys(answer).filter((key) => !(key in expected));
   if (extra.length > 0) results.push({ name: 'no extra keys', ok: false, error: `unexpected keys: ${extra.join(', ')}` });
@@ -33,7 +55,7 @@ export function createEvaluator(item, runCode) {
     return (files) => runCode({ files: { ...item.starter_files, ...files }, tests: item.tests });
   }
   if (item.type === 'extraction') {
-    return async (answerText) => checkExtraction(answerText, item.expected_json);
+    return async (answerText) => checkExtraction(answerText, item.expected_json, item.tests);
   }
   throw new Error(`no evaluator for item type ${item.type}`);
 }

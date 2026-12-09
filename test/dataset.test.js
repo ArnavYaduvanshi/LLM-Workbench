@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DATASET_FILES, checkDatasetShape, importDatasets } from '../server/datasets.js';
 import { openDb, listDatasets, getDataset } from '../server/db.js';
-import { validateItem, checkExtraction } from '../client/src/sandbox/evaluators.js';
+import { validateItem, checkExtraction, stripCodeFence } from '../client/src/sandbox/evaluators.js';
 import { runInNodeSandbox } from './support/nodeSandbox.js';
 import { startServer } from './helpers.js';
 
@@ -50,15 +50,66 @@ test('validation rejects an item whose reference solution is wrong', async () =>
   assert.match(v.problems[0], /reference solution fails/);
 });
 
-test('extraction checker: one check per key, extra keys fail, bad JSON is bad_format', () => {
+test('extraction checker: one check per rule, extra keys fail, bad JSON is bad_format', () => {
   const expected = { a: 1, b: 'x' };
-  assert.equal(checkExtraction('{"b":"x","a":1}', expected).passed, true);
-  const wrong = checkExtraction('{"a":2,"b":"x"}', expected);
+  const rules = [{ field: 'a', match: 'exact' }, { field: 'b', match: 'exact' }];
+  assert.equal(checkExtraction('{"b":"x","a":1}', expected, rules).passed, true);
+  const wrong = checkExtraction('{"a":2,"b":"x"}', expected, rules);
   assert.equal(wrong.category, 'wrong_output');
   assert.deepEqual(wrong.results.map((r) => r.ok), [false, true]);
-  assert.equal(checkExtraction('{"a":1,"b":"x","c":0}', expected).passed, false);
-  assert.equal(checkExtraction('not json', expected).category, 'bad_format');
-  assert.equal(checkExtraction('[1]', expected).category, 'bad_format');
+  assert.equal(checkExtraction('{"a":1,"b":"x","c":0}', expected, rules).passed, false);
+  assert.equal(checkExtraction('not json', expected, rules).category, 'bad_format');
+  assert.equal(checkExtraction('[1]', expected, rules).category, 'bad_format');
+});
+
+test('extraction checker: "text" fields ignore case and spacing, "exact" fields do not', () => {
+  const expected = { room: 'Juniper Room', date: '2025-03-05', count: 14 };
+  const rules = [{ field: 'room', match: 'text' }, { field: 'date', match: 'exact' }, { field: 'count', match: 'exact' }];
+  const check = (answer) => checkExtraction(JSON.stringify(answer), expected, rules).results.map((r) => r.ok);
+
+  assert.deepEqual(check({ room: '  juniper   ROOM ', date: '2025-03-05', count: 14 }), [true, true, true]);
+  assert.deepEqual(check({ room: 'Juniper Room', date: '2025-3-5', count: 14 }), [true, false, true]);
+  assert.deepEqual(check({ room: 'Juniper Room', date: ' 2025-03-05', count: 14 }), [true, false, true]);
+  assert.deepEqual(check({ room: 'Juniper Room', date: '2025-03-05', count: '14' }), [true, true, false]);
+  // "text" only applies to strings: a number or null in a text field fails.
+  assert.deepEqual(check({ room: null, date: '2025-03-05', count: 14 }), [false, true, true]);
+  // Different words still fail.
+  assert.deepEqual(check({ room: 'Juniper', date: '2025-03-05', count: 14 }), [false, true, true]);
+});
+
+test('stripCodeFence removes one fence around the whole answer, and nothing else', () => {
+  assert.equal(stripCodeFence('```json\n{"a":1}\n```'), '{"a":1}');
+  assert.equal(stripCodeFence('  ```JSON\r\n{"a":1}\r\n```  \n'), '{"a":1}');
+  assert.equal(stripCodeFence('```\n{"a":1}\n```'), '{"a":1}');
+  assert.equal(stripCodeFence('```json\n{\n  "a": 1\n}```'), '{\n  "a": 1\n}');
+  assert.equal(stripCodeFence('{"a":1}'), '{"a":1}');
+  const withProse = 'Here you go:\n```json\n{"a":1}\n```';
+  assert.equal(stripCodeFence(withProse), withProse);
+});
+
+test('extraction checker accepts a fenced answer but not prose around it', () => {
+  const expected = { a: 1 };
+  const rules = [{ field: 'a', match: 'exact' }];
+  assert.equal(checkExtraction('```json\n{"a": 1}\n```', expected, rules).passed, true);
+  assert.equal(checkExtraction('Sure! ```json\n{"a": 1}\n```', expected, rules).category, 'bad_format');
+});
+
+test('item 3 passes with a fenced, differently-cased answer, and fails on a loose time format', async () => {
+  const item = datasets[0].items.find((i) => i.type === 'extraction');
+  const answer = { ...item.expected_json, room: 'juniper', booked_by: 'PRIYA  NAIR' };
+  const evaluate = (a) => checkExtraction('```json\n' + JSON.stringify(a) + '\n```', item.expected_json, item.tests);
+  assert.equal(evaluate(answer).passed, true);
+  assert.equal(evaluate({ ...answer, start: '2:30pm' }).passed, false);
+});
+
+test('the shape check requires one valid rule per expected key for extraction', () => {
+  const base = structuredClone(datasets[0]);
+  const item = base.items.find((i) => i.type === 'extraction');
+  item.tests = item.tests.slice(1);
+  assert.match(checkDatasetShape(base), /one \{ field, match/);
+  item.tests = [...structuredClone(datasets[0]).items.find((i) => i.type === 'extraction').tests];
+  item.tests[0].match = 'fuzzy';
+  assert.match(checkDatasetShape(base), /one \{ field, match/);
 });
 
 test('the dataset import is idempotent', () => {
