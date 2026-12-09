@@ -36,10 +36,28 @@ The full design is in `LLM_Workbench_Design_Document.pdf`. Treat it as the sourc
 - Setups (`single_shot`, `retry_loop`, `tool_agent`) share one run interface. The item lifecycle (open trace, attempt, grade, score, close) is one shared skeleton.
 - Use a design pattern only where it makes the code simpler.
 
+## Schema decisions (differ from or extend the PDF; refer to these when changing the schema)
+
+The schema lives in `server/db.js`. These choices are not yet in the PDF:
+
+- `observations` has `started_at` and `ended_at` (ISO strings) in addition to `latency_ms`. The tree orders siblings by `started_at`.
+- `traces` and `observations` have a `truncated` flag (0/1). Text fields over 20 KB (UTF-8) are cut, end with `…[truncated]`, and set the flag; the trace viewer shows a badge.
+- `observations.parent_id` must point to an observation that already exists in the same trace (checked at ingest), which makes cycles impossible.
+- `experiments.dataset_id` and `setup_id` have no foreign keys until the datasets and setups tables exist.
+- `daily_counters(day, name, count)` backs the daily-cap middleware (`server/middleware/dailyCap.js`). Days are UTC.
+
+## Ingest protocol
+
+- `POST /api/experiments` (capped by `EXPERIMENTS_DAILY_CAP` per UTC day, default 20) returns `{ id, token, expires_at }`.
+- The token is `base64url(payload).HMAC-SHA256(payload, INGEST_SECRET)`, where the payload is `{ exp_id, expires_at }`. It lasts 90 minutes.
+- `POST /api/ingest` takes `Authorization: Bearer <token>` and `{ events: [{ type, body }] }`, with at most 100 events. The types are `trace-create`, `trace-update`, `observation-create` and `observation-update`. The client creates the IDs.
+- Ingest is idempotent by ID: inserts ignore existing IDs, and updates change only the fields sent. Every event may touch only the token's experiment. Bad events come back as `errors: [{ index, error }]` and do not cancel the batch.
+- The tracing client is `client/src/tracing/client.js`. `observe(opts, fn)` is the design's `trace(name, fn)` decorator; it is named `observe` because it records an observation, not a trace.
+
 ## Security rules
 
 - Never commit secrets. `.gitignore` (including `.env`) comes before the first commit, and `.env.example` holds placeholders only.
-- Secrets live in environment variables: `GEMINI_API_KEY`, `DAILY_CAP`, `INGEST_SECRET`.
+- Secrets live in environment variables: `GEMINI_API_KEY`, `DAILY_CAP`, `INGEST_SECRET`. Non-secret config: `GEMINI_MODEL`, `EXPERIMENTS_DAILY_CAP`, `DB_PATH`.
 - `/api/llm` accepts only known dataset items, caps message count and size, adds the system prompt on the server, and enforces the daily call limit.
 - `/api/ingest` accepts only traces tied to an experiment the server created, through a short-lived token, and caps batch size and text length.
 - Cap the stored text size per observation.

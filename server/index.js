@@ -1,31 +1,23 @@
-// Express entry point: API routes plus the built React app, as one service.
-import express from 'express';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { openDb, ping } from './db.js';
+// Entry point: reads configuration from the environment and starts the server.
+import { openDb } from './db.js';
+import { createApp } from './app.js';
 
-const db = openDb();
-const app = express();
-const distDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
 
-app.get('/api/health', (req, res) => {
-  try {
-    res.json({ ok: ping(db) });
-  } catch (err) {
-    res.status(503).json({ ok: false, error: 'database unavailable' });
-  }
-});
+const ingestSecret = process.env.INGEST_SECRET;
+if (!ingestSecret || ingestSecret.length < 32) {
+  fail('INGEST_SECRET must be set and at least 32 characters long (see .env.example).');
+}
 
-// Unknown /api paths get a JSON 404 instead of the React page.
-app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
+const rawCap = process.env.EXPERIMENTS_DAILY_CAP;
+const experimentsDailyCap = rawCap ? Number(rawCap) : 20;
+if (!Number.isInteger(experimentsDailyCap) || experimentsDailyCap < 0) {
+  fail('EXPERIMENTS_DAILY_CAP must be a whole number of 0 or more.');
+}
 
-// Serve the built React files; any other GET falls back to index.html
-// so the single-page app can handle its own routes.
-app.use(express.static(distDir));
-app.use((req, res, next) => {
-  if (req.method !== 'GET') return next();
-  res.sendFile(path.join(distDir, 'index.html'), (err) => err && next());
-});
-
+const app = createApp({ db: openDb(), ingestSecret, experimentsDailyCap });
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => console.log(`LLM Workbench listening on port ${port}`));
