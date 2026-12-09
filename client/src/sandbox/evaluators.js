@@ -4,6 +4,11 @@ import { deepEqual } from './harness.js';
 
 const CODE_TYPES = ['code_writing', 'bug_fixing'];
 
+// Why a run failed. Stored on its score (scores.category); null means it passed.
+export const FAILURE_CATEGORIES = [
+  'syntax_error', 'runtime_error', 'wrong_output', 'timeout', 'bad_format', 'step_limit', 'api_error',
+];
+
 export const MATCH_MODES = ['text', 'exact'];
 
 // Models often wrap JSON in a Markdown fence (```json ... ```). If the WHOLE answer is

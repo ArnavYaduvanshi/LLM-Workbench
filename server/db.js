@@ -77,6 +77,40 @@ CREATE TABLE IF NOT EXISTS dataset_items (
 
 CREATE INDEX IF NOT EXISTS idx_dataset_items_dataset ON dataset_items(dataset_id);
 
+CREATE TABLE IF NOT EXISTS prompts (
+  id         INTEGER PRIMARY KEY,
+  name       TEXT NOT NULL,
+  version    INTEGER NOT NULL,
+  template   TEXT NOT NULL,
+  label      TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (name, version)
+);
+
+CREATE TABLE IF NOT EXISTS setups (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('single_shot', 'retry_loop', 'tool_agent')),
+  prompt_id   INTEGER NOT NULL REFERENCES prompts(id),
+  config_json TEXT NOT NULL DEFAULT '{}'
+);
+
+-- category: why a run failed (NULL on a pass). Added to the design's columns so the
+-- dashboard can break results down by failure category without parsing comments.
+CREATE TABLE IF NOT EXISTS scores (
+  id             TEXT PRIMARY KEY,
+  trace_id       TEXT NOT NULL REFERENCES traces(id),
+  observation_id TEXT REFERENCES observations(id),
+  name           TEXT NOT NULL,
+  value          REAL NOT NULL,
+  category       TEXT CHECK (category IN ('syntax_error', 'runtime_error', 'wrong_output', 'timeout',
+                                          'bad_format', 'step_limit', 'api_error')),
+  source         TEXT NOT NULL CHECK (source IN ('code', 'human', 'llm_judge')),
+  comment        TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_scores_trace ON scores(trace_id);
+
 CREATE TABLE IF NOT EXISTS daily_counters (
   day   TEXT NOT NULL,
   name  TEXT NOT NULL,
@@ -119,11 +153,56 @@ export function incrementDailyCounter(db, name, day, limit) {
 
 // --- experiments ---
 
-export function createExperiment(db, { model, note, started_at }) {
+export function createExperiment(db, { dataset_id = null, setup_id = null, model = null, note = null, started_at }) {
   const info = db
-    .prepare('INSERT INTO experiments (model, note, started_at) VALUES (?, ?, ?)')
-    .run(model, note, started_at);
+    .prepare('INSERT INTO experiments (dataset_id, setup_id, model, note, started_at) VALUES (?, ?, ?, ?, ?)')
+    .run(dataset_id, setup_id, model, note, started_at);
   return Number(info.lastInsertRowid);
+}
+
+export function getExperimentRow(db, id) {
+  return db.prepare('SELECT * FROM experiments WHERE id = ?').get(id);
+}
+
+// Only a running experiment can be finished, and only once.
+export function finishExperiment(db, { id, status, finished_at }) {
+  db.prepare(
+    "UPDATE experiments SET status = ?, finished_at = ? WHERE id = ? AND status = 'running'",
+  ).run(status, finished_at, id);
+}
+
+// One row per experiment with its setup name and how many traces passed.
+export function listExperiments(db) {
+  return db
+    .prepare(
+      `SELECT e.*, s.name AS setup_name, s.kind AS setup_kind, d.name AS dataset_name,
+              COUNT(t.id) AS trace_count,
+              SUM(CASE WHEN sc.value = 1 THEN 1 ELSE 0 END) AS passed_count
+       FROM experiments e
+       LEFT JOIN setups s ON s.id = e.setup_id
+       LEFT JOIN datasets d ON d.id = e.dataset_id
+       LEFT JOIN traces t ON t.experiment_id = e.id
+       LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
+       GROUP BY e.id ORDER BY e.id DESC`,
+    )
+    .all();
+}
+
+// The traces of one experiment, each with its pass score and token/observation totals.
+export function getExperimentTraces(db, experimentId) {
+  return db
+    .prepare(
+      `SELECT t.id, t.name, t.dataset_item_id, t.status, t.started_at, t.ended_at, t.metadata_json,
+              sc.value AS score, sc.category,
+              (SELECT COALESCE(SUM(tokens_in), 0)  FROM observations o WHERE o.trace_id = t.id) AS tokens_in,
+              (SELECT COALESCE(SUM(tokens_out), 0) FROM observations o WHERE o.trace_id = t.id) AS tokens_out,
+              (SELECT COUNT(*) FROM observations o WHERE o.trace_id = t.id AND o.type = 'generation') AS generations
+       FROM traces t
+       LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
+       WHERE t.experiment_id = ?
+       ORDER BY t.started_at, t.rowid`,
+    )
+    .all(experimentId);
 }
 
 export function experimentExists(db, id) {
@@ -187,6 +266,93 @@ export function getDataset(db, id) {
   return dataset;
 }
 
+// --- prompts and setups ---
+
+export function upsertPrompt(db, p) {
+  db.prepare(
+    `INSERT INTO prompts (id, name, version, template, label, created_at)
+     VALUES (@id, @name, @version, @template, @label, @created_at)
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, version = excluded.version,
+       template = excluded.template, label = excluded.label, created_at = excluded.created_at`,
+  ).run({ label: null, ...p });
+}
+
+export function upsertSetup(db, s) {
+  db.prepare(
+    `INSERT INTO setups (id, name, kind, prompt_id, config_json)
+     VALUES (@id, @name, @kind, @prompt_id, @config_json)
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind,
+       prompt_id = excluded.prompt_id, config_json = excluded.config_json`,
+  ).run({ id: s.id, name: s.name, kind: s.kind, prompt_id: s.prompt_id, config_json: JSON.stringify(s.config ?? {}) });
+}
+
+export function listSetups(db) {
+  return db
+    .prepare(
+      `SELECT s.id, s.name, s.kind, s.config_json, p.id AS prompt_id, p.name AS prompt_name, p.version AS prompt_version
+       FROM setups s JOIN prompts p ON p.id = s.prompt_id ORDER BY s.id`,
+    )
+    .all()
+    .map(({ config_json, ...row }) => ({ ...row, config: JSON.parse(config_json) }));
+}
+
+// The setup with its prompt template, used by /api/llm to build the system prompt.
+export function getSetupWithPrompt(db, setupId) {
+  const row = db
+    .prepare(
+      `SELECT s.id, s.name, s.kind, s.config_json, p.template, p.name AS prompt_name, p.version AS prompt_version
+       FROM setups s JOIN prompts p ON p.id = s.prompt_id WHERE s.id = ?`,
+    )
+    .get(setupId);
+  if (!row) return undefined;
+  const { config_json, ...rest } = row;
+  return { ...rest, config: JSON.parse(config_json) };
+}
+
+export function datasetExists(db, id) {
+  return db.prepare('SELECT 1 FROM datasets WHERE id = ?').get(id) !== undefined;
+}
+
+export function setupExists(db, id) {
+  return db.prepare('SELECT 1 FROM setups WHERE id = ?').get(id) !== undefined;
+}
+
+export function getDatasetItem(db, id) {
+  const row = db.prepare('SELECT * FROM dataset_items WHERE id = ?').get(id);
+  if (!row) return undefined;
+  const parse = (text) => (text === null ? null : JSON.parse(text));
+  return {
+    id: row.id,
+    dataset_id: row.dataset_id,
+    type: row.type,
+    input: row.input,
+    expected_json: parse(row.expected_json),
+    starter_files: parse(row.starter_files_json),
+    tests: parse(row.tests_json),
+    reference_solution: parse(row.reference_solution),
+  };
+}
+
+// --- scores ---
+
+export function insertScore(db, s) {
+  db.prepare(
+    `INSERT INTO scores (id, trace_id, observation_id, name, value, category, source, comment)
+     VALUES (@id, @trace_id, @observation_id, @name, @value, @category, @source, @comment)
+     ON CONFLICT (id) DO NOTHING`,
+  ).run(s);
+}
+
+export function getScoreOwner(db, scoreId) {
+  return db.prepare('SELECT trace_id FROM scores WHERE id = ?').get(scoreId);
+}
+
+export function getScores(db, traceId) {
+  return db
+    .prepare('SELECT id, observation_id, name, value, category, source, comment FROM scores WHERE trace_id = ? ORDER BY rowid')
+    .all(traceId);
+}
+
 // --- traces and observations ---
 
 // Which experiment owns this trace / observation (undefined if it does not exist).
@@ -206,8 +372,8 @@ export function getObservationOwner(db, observationId) {
 // Inserts ignore an id that already exists, so a retried batch stores nothing twice.
 export function insertTrace(db, t) {
   db.prepare(
-    `INSERT INTO traces (id, experiment_id, name, input, metadata_json, started_at, truncated)
-     VALUES (@id, @experiment_id, @name, @input, @metadata_json, @started_at, @truncated)
+    `INSERT INTO traces (id, experiment_id, dataset_item_id, name, input, metadata_json, started_at, truncated)
+     VALUES (@id, @experiment_id, @dataset_item_id, @name, @input, @metadata_json, @started_at, @truncated)
      ON CONFLICT (id) DO NOTHING`,
   ).run(t);
 }
@@ -236,6 +402,8 @@ export function updateObservation(db, o) {
   db.prepare(
     `UPDATE observations SET
        output     = COALESCE(@output, output),
+       input      = COALESCE(@input, input),
+       model      = COALESCE(@model, model),
        status     = COALESCE(@status, status),
        tokens_in  = COALESCE(@tokens_in, tokens_in),
        tokens_out = COALESCE(@tokens_out, tokens_out),

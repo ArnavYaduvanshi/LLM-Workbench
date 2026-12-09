@@ -117,10 +117,11 @@ export function createTracer({
     return inFlight;
   }
 
-  function startTrace({ name, input, metadata } = {}) {
+  function startTrace({ name, input, metadata, datasetItemId } = {}) {
     const id = crypto.randomUUID();
     enqueue('trace-create', {
-      id, name, input: toText(input), metadata: toText(metadata), started_at: new Date().toISOString(),
+      id, name, input: toText(input), metadata: toText(metadata), dataset_item_id: datasetItemId,
+      started_at: new Date().toISOString(),
     });
     return {
       id,
@@ -139,10 +140,11 @@ export function createTracer({
     });
     return {
       id,
-      end({ output, status = 'ok', tokensIn, tokensOut } = {}) {
+      end({ output, status = 'ok', tokensIn, tokensOut, input, model } = {}) {
         const endedAt = Date.now();
         enqueue('observation-update', {
           id, output: toText(output), status, tokens_in: tokensIn, tokens_out: tokensOut,
+          input: toText(input), model,
           latency_ms: endedAt - startedAt, ended_at: new Date(endedAt).toISOString(),
         });
       },
@@ -151,7 +153,7 @@ export function createTracer({
 
   // Decorator-style helper: records an observation around fn and returns fn's result.
   // fn receives { id, set } — use id as parentId for child observations, and
-  // set({ output, tokensIn, tokensOut }) to record more than the return value.
+  // set({ output, tokensIn, tokensOut, input, model }) to record more than the return value.
   // If fn throws, the observation is marked as an error and fn's error is rethrown unchanged.
   async function observe(options, fn) {
     const obs = startObservation(options);
@@ -167,6 +169,19 @@ export function createTracer({
     }
   }
 
+  // A code-evaluator score on a trace (value 1 = pass, 0 = fail) with an optional failure category.
+  function score({ traceId, observationId, name, value, category, comment } = {}) {
+    enqueue('score-create', {
+      id: crypto.randomUUID(), trace_id: traceId, observation_id: observationId, name, value,
+      category: category ?? undefined, comment: toText(comment), source: 'code',
+    });
+  }
+
+  // Marks the token's experiment as done ('finished') or cut short ('stopped').
+  function finishExperiment(status = 'finished') {
+    enqueue('experiment-finish', { status, finished_at: new Date().toISOString() });
+  }
+
   // Stops the timer and sends what is left. Call it when a run ends.
   function shutdown() {
     clearInterval(timer);
@@ -175,5 +190,5 @@ export function createTracer({
 
   const stats = () => ({ ...counts, pending: queue.length });
 
-  return { startTrace, startObservation, observe, flush, shutdown, stats };
+  return { startTrace, startObservation, observe, score, finishExperiment, flush, shutdown, stats };
 }
