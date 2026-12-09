@@ -18,7 +18,7 @@ export default function TraceView({ id }) {
   if (error) return <p className="error">Could not load trace: {error}</p>;
   if (!data) return <p>Loading trace…</p>;
 
-  const { trace, observations } = data;
+  const { trace, observations, scores = [] } = data;
   return (
     <section>
       <h2>{trace.name}</h2>
@@ -30,6 +30,21 @@ export default function TraceView({ id }) {
       <TextBlock label="Input" text={trace.input} />
       <TextBlock label="Output" text={trace.output} />
       <TextBlock label="Metadata" text={trace.metadata_json} />
+
+      {scores.length > 0 && (
+        <>
+          <h3>Scores</h3>
+          <ul>
+            {scores.map((s) => (
+              <li key={s.id}>
+                <strong>{s.name}</strong>: <span className={s.value === 1 ? 'status-ok' : 'status-error'}>{s.value}</span>
+                {s.category && ` · ${s.category}`} <span className="meta">({s.source})</span>
+                {s.comment && <span className="meta"> · {s.comment}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h3>Observations</h3>
       {observations.length === 0 ? (
