@@ -3,7 +3,8 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ping, createExperiment, getTrace, getObservations } from './db.js';
+import { ping, createExperiment, getTrace, getObservations, listDatasets, getDataset } from './db.js';
+import { buildSandboxScript, SANDBOX_CSP } from './sandboxScript.js';
 import { createIngestToken } from './tokens.js';
 import { ingestBatch, MAX_EVENTS } from './ingest.js';
 import { buildTree } from './tree.js';
@@ -64,6 +65,17 @@ export function createApp({ db, ingestSecret, experimentsDailyCap, now = () => D
     res.json(ingestBatch(db, req.experimentId, events));
   });
 
+  app.get('/api/datasets', (req, res) => {
+    res.json({ datasets: listDatasets(db) });
+  });
+
+  app.get('/api/datasets/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const dataset = Number.isInteger(id) ? getDataset(db, id) : undefined;
+    if (!dataset) return res.status(404).json({ error: 'dataset not found' });
+    res.json(dataset);
+  });
+
   app.get('/api/traces/:id', (req, res) => {
     const trace = getTrace(db, req.params.id);
     if (!trace) return res.status(404).json({ error: 'trace not found' });
@@ -72,6 +84,17 @@ export function createApp({ db, ingestSecret, experimentsDailyCap, now = () => D
 
   // Unknown /api paths get a JSON 404 instead of the React page.
   app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
+
+  // The sandbox Worker script, with a CSP that blocks all network access from inside it.
+  app.get('/sandbox-worker.js', (req, res) => {
+    res.set({
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Content-Security-Policy': SANDBOX_CSP,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    });
+    res.send(buildSandboxScript());
+  });
 
   // Serve the built React files; any other GET falls back to index.html
   // so the single-page app can handle its own routes.
