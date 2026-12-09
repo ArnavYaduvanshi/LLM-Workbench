@@ -1,0 +1,238 @@
+# LLM Workbench: Design Document
+
+Status: design draft, Langfuse-inspired scope. This Markdown file is the editable source of truth; it started as a copy of the original PDF and records later decisions (see section 12).
+
+## 1. Problem description
+
+Teams building LLM features usually judge a prompt or agent change by trying a few examples by hand. Output varies from run to run, nothing is recorded, and nobody can say whether version B is better than version A, or what it costs.
+
+[Langfuse](https://langfuse.com/) is an open-source platform that closes this loop with tracing, datasets, experiments and scores. **LLM Workbench** is a miniature of that loop, kept small so that every part stays easy to understand:
+
+1. Trace: record each step of an app or agent as a tree of observations (generation, tool call, evaluator).
+2. Ingest: a small client sends those events in batches to an ingestion API, and the app never waits on it.
+3. Evaluate: run a dataset of validated tasks under a setup (an experiment) and attach scores from code evaluators.
+4. Compare: put two experiments side by side with pass rate, tokens, latency and a per-task regression diff.
+
+**Why it matters.** A team shipping LLM agents depends on knowing whether a change to those agents improves reliability. This project is a small version of that loop. It is a learning miniature, not a replacement for Langfuse, and the README says so.
+
+**Research question for v1.** Does an agent that sees its own test failures (setup B), or that can read, edit and test files with tools (setup C), solve more small bug-fixing tasks than a single-shot answer (setup A), and what does it cost in tokens, time and steps?
+
+**Goals**
+
+- G1: Record every model call and tool call as a trace tree.
+- G2: Provide a tracing client with batching that never blocks the app, and use it from the runner itself.
+- G3: Run experiments over a dataset of validated tasks and store code-graded scores.
+- G4: Compare two experiments with intervals and a per-task regression diff.
+- G5: Version prompts lightly and compare versions on pass rate, tokens and latency.
+- G6: Be safe and usable when deployed publicly.
+
+**Non-goals for v1:** accounts and login, multiple model providers, a server-side code sandbox, LLM-as-judge, annotation queues, a playground, alerts, cost billing, and the rate limiter service (v2 items).
+
+## 2. Users and use cases
+
+Primary user: a developer iterating on prompts or small agents.
+
+- UC1: Open the dashboard and read seeded results without waiting.
+- UC2: Open a failed task and read its trace tree: generations, tool calls and test results.
+- UC3: Launch a small live comparison (capped).
+- UC4 (stretch): Add a new task and checker from the UI.
+
+## 3. Scope
+
+| Tier 1: must ship                                                 | Tier 2: add if Tier 1 is live                                    | Tier 3: later                               |
+|-------------------------------------------------------------------|------------------------------------------------------------------|---------------------------------------------|
+| Trace and observation tables with a tree viewer                   | Tool-using agent (read_file, write_file, run_tests)              | Human thumbs on traces                      |
+| Ingestion client with batching, used by the runner                | Regression diff with a paired test                               | CI gate (GitHub Action)                     |
+| Dataset of validated tasks, experiments, code-graded scores       | Seeded prompt versions compared on pass rate, tokens and latency | Prompt edit UI with labels                  |
+| Setup A (single shot) and setup B (retry loop with test feedback) | Wilson intervals on the dashboard                                | LLM-as-judge evaluator                      |
+| Experiment compare view                                           |                                                                  | Rate limiter as middleware, second provider |
+| Seeded results, deploy, README with documented limits             |                                                                  |                                             |
+
+Tag the v1 release commit and build later work on a separate branch.
+
+## 4. Architecture
+
+```text
+React SPA (Vite)
+  Runner (a client of the platform): runs experiments and the agent loop
+  Worker sandbox: executes generated JS and tests
+  Dashboard: experiments, compare view, trace tree viewer
+        |  tracing client: queue, batch, flush
+        v
+Express API
+  /api/ingest   batched trace events (validated, size-limited)
+  /api/llm      model proxy (key stays here, daily cap, retries)
+  query routes  experiments, traces, scores, compare
+        |                          \
+        v                           Model provider (one stable Flash-class model, free tier)
+SQLite (better-sqlite3): traces, observations, scores, prompts,
+  datasets, dataset_items, setups, experiments
+```
+
+Express also serves the built React files, so the whole thing deploys as one service.
+
+**Why the runner is a client of the platform.** The runner does not write to the database. It emits traces through the same tracing client and ingestion API that any other app could use. That separates the platform (storage, queries, viewer) from the example app, and it is what stops the project from being a script wrapped around an API call.
+
+**Tracing client.** Events (trace start, observation start and end, score) go into an in-memory queue. A timer or a size threshold (for example every 2 seconds or 20 events) flushes a batch to /api/ingest. A failed flush retries with backoff, the queue has a size cap, and the client never throws into the caller. A wrapper, `observe(opts, fn)`, records an observation around any function so instrumented code stays short. (It was called trace(name, fn) in the first draft; it was renamed because it records an observation, not a trace.)
+
+**Why the browser orchestrates runs.** Generated code is untrusted, and a browser Worker is the safest place to run it without building a container sandbox. One executor serves both live runs and seeding. The cost: the tab must stay open during a run, and v1 tasks are JavaScript only. In v2, move execution server-side into an isolated container.
+
+**Flow for one item under setup B (retry loop, Tier 1)**
+
+1. The runner opens a trace for the item and records the dataset item, the setup and the prompt version.
+2. The runner asks the API for a model turn. The API validates the request, adds the system prompt, calls the provider, and returns text plus token counts. The client records a generation observation.
+3. The runner extracts the code and runs the item's tests in the Worker. The client records an evaluator observation with the test output.
+4. If tests fail and attempts remain (maximum 3), the failure output is appended to the history and the loop returns to step 2. Each retry adds child observations to the same trace.
+5. The final test result becomes a score: pass or fail, plus a failure category.
+6. The client flushes its queue and the trace closes.
+
+**Setup A** is one generation, one evaluator observation and one score. **Setup C (Tier 2, tool agent)** replaces steps 3 and 4 with a tool loop: the model requests read_file, write_file or run_tests, the runner executes them against an in-memory file map and the Worker, each call is a tool observation, and a step limit (default 6) ends the loop.
+
+## 5. Data model
+
+```text
+traces(id, experiment_id, dataset_item_id, name, input, output,
+       started_at, ended_at, status, metadata_json, truncated)
+observations(id, trace_id, parent_id, type, name, input, output, model,
+             tokens_in, tokens_out, latency_ms, status,
+             started_at, ended_at, truncated)
+             -- type: generation | tool | evaluator
+             -- parent_id must already exist in the same trace (checked at ingest)
+scores(id, trace_id, observation_id, name, value, source, comment)
+             -- source: code | human | llm_judge
+prompts(id, name, version, template, label, created_at)
+datasets(id, name)
+dataset_items(id, dataset_id, type, input, expected_json, starter_files_json,
+              tests_json, reference_solution)
+setups(id, name, kind, prompt_id, config_json)
+             -- kind: single_shot | retry_loop | tool_agent
+experiments(id, dataset_id, setup_id, model, status, note, started_at, finished_at)
+daily_counters(day, name, count)
+             -- backs the daily-cap middleware; day is a UTC date
+```
+
+`truncated` (0/1) is set when a text field was longer than 20 KB (UTF-8) and was cut; the cut text ends with `…[truncated]` and the trace viewer shows a badge. `started_at` and `ended_at` on observations sit next to `latency_ms` so the tree can order siblings by time and keep the start time of an observation that failed partway.
+
+Indexes: observations(trace_id), observations(parent_id), traces(experiment_id), scores(trace_id).
+
+Failure categories (stored on the score): syntax_error, runtime_error, wrong_output, timeout, bad_format, step_limit, api_error.
+
+Task validation: a dataset item is accepted only if its starter code fails its tests and its reference solution passes them.
+
+## 6. API design
+
+| Method and path                               | Purpose                                                                   |
+|-----------------------------------------------|---------------------------------------------------------------------------|
+| GET /api/health                               | Liveness check for the host                                               |
+| POST /api/ingest                              | Batched trace events (validated, size-limited, needs an experiment token) |
+| POST /api/llm                                 | Proxy one model turn (validated and capped)                               |
+| GET /api/datasets and /api/datasets/:id       | Datasets and their validated items                                        |
+| GET /api/prompts                              | Prompt versions                                                           |
+| POST /api/experiments                         | Create an experiment and return its ingest token                          |
+| GET /api/experiments and /api/experiments/:id | List experiments; one experiment with its traces and scores               |
+| GET /api/traces/:id                           | One trace with its observation tree                                       |
+| GET /api/compare?a=ID&b=ID                    | Two experiments side by side: pass rate, tokens, latency, regression diff |
+
+**The proxy and the ingest endpoint are not open relays.** The proxy accepts only known dataset items, caps message count and size, adds the system prompt server-side, and stops at a daily call limit. Ingest accepts only traces tied to an experiment the server created, through a short-lived token, and caps batch size and text length. Without this, visitors could use your free quota as their personal chatbot or fill your database.
+
+**Ingest protocol (as built).**
+
+- `POST /api/experiments` takes `{ note?, model? }`, is limited to `EXPERIMENTS_DAILY_CAP` per UTC day (default 20) by the daily-cap middleware, and returns `{ id, token, expires_at }`.
+- The token is `base64url(payload).HMAC-SHA256(payload, INGEST_SECRET)` with payload `{ exp_id, expires_at }` and lasts 90 minutes. The server checks it without a database lookup, then checks that the experiment still exists.
+- `POST /api/ingest` takes `Authorization: Bearer <token>` and `{ events: [{ type, body }] }`, at most 100 events. Types: `trace-create`, `trace-update`, `observation-create`, `observation-update`. The client creates the ids.
+- Ingest is idempotent by id: creates ignore an existing id and updates change only the fields sent, so a retried batch is stored once. Every event may touch only the token's experiment. A bad event is reported as `{ index, error }` and does not cancel the rest of the batch.
+
+## 7. Eval methodology
+
+**Dataset.** 8 to 10 tiny JavaScript tasks in three types, each with starter files, tests and a reference solution:
+
+- Code writing: write a small function; tests run 5 to 10 cases.
+- Bug fixing: fix a bug in a small multi-file project held as an in-memory file map; the tests are the ones it fails.
+- Extraction: pull fields from messy text into JSON; the checker compares to expected values.
+
+Write slightly unusual variants of common problems, since the model may have memorized the textbook versions.
+
+**Task validation.** An item enters the dataset only if its starter code fails its tests and its reference solution passes them. A broken checker would silently ruin every score, so this is an eval of the eval.
+
+**Setups**
+
+- A, single_shot: one generation, no feedback.
+- B, retry_loop: up to 3 attempts; after each failure the model sees the failing test output.
+- C, tool_agent (Tier 2): tools read_file, write_file and run_tests, with a step limit of 6.
+
+**Repeats.** Run each item 3 times per setup, because outputs vary.
+
+**Scores and metrics.** The code evaluator records pass or fail plus a failure category as a score. Report pass rate by task type and overall; steps and tool calls per item; tokens per item and per solved item; latency. Show a Wilson score interval around each pass rate so readers can see when a difference is within noise.
+
+**Comparing experiments.** Both experiments run the same items, so compare item by item: which flipped from fail to pass and which from pass to fail (the regression diff). Run a paired test (McNemar) on the flips. Report it in words, for example 'B fixed 8 items and broke 2'.
+
+**Threats to validity (document in the README).** Small item count, one model, hand-written tasks, possible memorization, nondeterminism, JavaScript only. State these limits plainly alongside the results.
+
+## 8. Design patterns
+
+Use a pattern only where it makes the code simpler. A few patterns applied consistently beat many applied loosely.
+
+| Pattern                        | Where                                                                                              | Why                                                                     |
+|--------------------------------|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| Strategy                       | Setups single_shot, retry_loop and tool_agent share one run interface                              | Adding a setup means adding one class, not editing the runner           |
+| Adapter                        | Provider client behind a small interface: complete(messages) returns text, tool requests and usage | Swapping or adding providers touches one file                           |
+| Factory                        | Evaluator factory builds a checker from the item's type and config                                 | New task types need no change to the runner                             |
+| Decorator                      | trace(name, fn) wraps a function and records an observation around it                              | Instrumentation stays out of the business logic                         |
+| Producer-consumer queue        | The tracing client buffers events and flushes them in batches                                      | The app never waits on tracing, and a slow server cannot stall a run    |
+| Repository                     | All SQL lives in one data-access module                                                            | Routes stay readable, and tests can use an in-memory DB                 |
+| Middleware chain               | Validation, daily cap and logging in Express                                                       | Cross-cutting rules in one place; a rate limiter can drop in here later |
+| Retry with exponential backoff | Provider calls and ingest flushes on 429 and 5xx errors                                            | Survives free-tier limits without losing data                           |
+| Template Method                | Run item lifecycle: open trace, attempt, grade, score, close                                       | All setups reuse the same skeleton                                      |
+
+## 9. Security and safety
+
+- Never commit keys, free ones included. Add .gitignore (with .env) before the first commit, and commit a .env.example with placeholders. Git history keeps deleted secrets.
+- Keys and secrets live in the host's environment variables: GEMINI_API_KEY, DAILY_CAP and INGEST_SECRET. Non-secret configuration: GEMINI_MODEL, EXPERIMENTS_DAILY_CAP, DB_PATH.
+- The Worker sandbox is best effort: remove fetch, XMLHttpRequest, WebSocket and importScripts inside the Worker, and kill it after a hard timeout (about 2 seconds) with terminate(). Document this limit.
+- Harden the proxy and the ingest endpoint as described in section 6.
+- Cap the stored text size per observation so a visitor cannot fill the database.
+
+## 10. Deployment
+
+- Build the React app, serve it from Express, and deploy as one web service. The host is Render's free plan, configured in `render.yaml` (see section 12 for why not Vercel).
+- Free hosts often have ephemeral disks. Keep a committed seed JSON of datasets, setups, prompt versions and your saved experiments with their traces, and import it on startup if the database is empty (make the import idempotent).
+- Add /api/health and set environment variables in the host dashboard.
+- Deploy an empty skeleton first, then redeploy at every milestone.
+
+## 11. Build steps
+
+| Step | Output                                                                          | Done when                                                     |
+|------|---------------------------------------------------------------------------------|---------------------------------------------------------------|
+| 1    | API key and one successful call from Node                                       | A model reply prints from a Node script                       |
+| 2    | Repo, .gitignore, Express + SQLite + React skeleton, deployed                   | The live URL loads                                            |
+| 3    | traces and observations tables, /api/ingest, tracing client                     | One trace with two observations is stored and shown as a tree |
+| 4    | Worker sandbox, dataset items with validation                                   | 3 items validate, and an infinite loop is killed              |
+| 5    | Setup A experiment through the tracing client                                   | Scores are stored for every item                              |
+| 6    | Setup B (retry loop)                                                            | A retry shows as child observations in the trace              |
+| 7    | Full run of A and B, export seed JSON                                           | Seed committed, dashboard shows data                          |
+| 8    | Compare view with the regression diff                                           | Two experiments side by side                                  |
+| 9    | Tier 2: seeded prompt versions, Wilson intervals, then the tool agent (setup C) | Each added piece works end to end, or is cut                  |
+| 10   | README and release hardening                                                    | A fresh clone runs and no secrets are in the git history      |
+
+**Milestone checkpoint.** A deployed skeleton that has stored one real trace (step 3). If this is not met, reduce scope to the retry-loop eval bench with a basic trace viewer. If scope must shrink further, cut Tier 3 first, then Tier 2, and keep Tier 1 working.
+
+## 12. Decisions and known limitations
+
+Decisions made during the build that refine or change the first draft.
+
+| Decision | Reason |
+|---|---|
+| Gemini is called with plain `fetch`, no SDK; model set by `GEMINI_MODEL` (currently `gemini-3.8-flash`) | Full control and visibility of each request; becomes the Adapter |
+| Host: Render free web service (`render.yaml`) | Vercel runs serverless functions, which cannot share or keep one SQLite file, so live traces and the daily cap would break |
+| Node 22.x pinned; better-sqlite3 pinned to 12.x | better-sqlite3 13.2.0 segfaulted on Windows with Node 22 on the first `new Database()` |
+| Ingest tokens are HMAC-signed, 90-minute lifetime | No database lookup per batch; long enough for a full run |
+| `POST /api/experiments` is capped per UTC day | It is open (no accounts), so anyone can get a token |
+| Postgres may replace SQLite later | All SQL is in `server/db.js`, so the switch stays in one file |
+
+**Known limitations**
+
+- **Ephemeral disk.** Render's free disk is wiped on every restart, including after the service sleeps when idle (about 15 minutes). Live traces are lost, and the daily counters reset, so the experiment cap is weaker than it looks. The committed seed import (step 7) restores the demo data, not live runs.
+- **Open experiment creation.** Anyone can create an experiment and get an ingest token. The daily cap, the 100-event batch limit, the 20 KB text cap and the per-experiment token scope limit the damage; they do not prevent abuse.
+- **Cold starts.** The free plan sleeps when idle, so the first visit can take 30 to 60 seconds.
+- **Slow or overloaded model.** During step 1 the model returned HTTP 503 (high demand) and one call took over a minute. `/api/llm` needs a request timeout as well as retries with backoff.
+- **Best-effort sandbox.** See section 9: the Worker sandbox removes network APIs and enforces a timeout, but it is not a security boundary like a container.
