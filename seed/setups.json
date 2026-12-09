@@ -1,0 +1,21 @@
+{
+  "prompts": [
+    {
+      "id": 1,
+      "name": "default",
+      "version": 1,
+      "label": "baseline",
+      "created_at": "2026-12-10T00:00:00.000Z",
+      "template": "You are a careful assistant solving small programming and data-extraction tasks.\nRead the whole task before answering, and follow every rule and edge case it states.\nYour answer is checked automatically by tests you cannot see, so be precise."
+    }
+  ],
+  "setups": [
+    {
+      "id": 1,
+      "name": "A: single shot",
+      "kind": "single_shot",
+      "prompt_id": 1,
+      "config": {}
+    }
+  ]
+}

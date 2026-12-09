@@ -1,7 +1,8 @@
 // Validates and stores a batch of trace events for one experiment.
-// Event shape: { type, body }. Types: trace-create, trace-update,
-// observation-create, observation-update. IDs are created by the client.
+// Event shape: { type, body }. Types: trace-create, trace-update, observation-create,
+// observation-update, score-create, experiment-finish. IDs are created by the client.
 import * as repo from './db.js';
+import { FAILURE_CATEGORIES } from '../client/src/sandbox/evaluators.js';
 
 export const MAX_EVENTS = 100;
 export const MAX_TEXT_BYTES = 20 * 1024;
@@ -18,11 +19,13 @@ const text = (v) => typeof v === 'string';
 const time = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 const count = (v) => Number.isInteger(v) && v >= 0;
 const oneOf = (list) => (v) => list.includes(v);
+const positiveInt = (v) => Number.isInteger(v) && v > 0;
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const SPECS = {
   'trace-create': {
     required: { id, name: label, started_at: time },
-    optional: { input: text, metadata: text },
+    optional: { input: text, metadata: text, dataset_item_id: positiveInt },
   },
   'trace-update': {
     required: { id },
@@ -32,11 +35,20 @@ const SPECS = {
     required: { id, trace_id: id, type: oneOf(OBS_TYPES), name: label, started_at: time },
     optional: { parent_id: id, input: text, model: label },
   },
+  'score-create': {
+    required: { id, trace_id: id, name: label, value: finite, source: oneOf(['code']) },
+    optional: { observation_id: id, category: oneOf(FAILURE_CATEGORIES), comment: text },
+  },
+  'experiment-finish': {
+    required: { status: oneOf(['finished', 'stopped']), finished_at: time },
+    optional: {},
+  },
   'observation-update': {
     required: { id },
     optional: {
       output: text, status: oneOf(STATUSES), ended_at: time,
       tokens_in: count, tokens_out: count, latency_ms: count,
+      input: text, model: label, // known only after the call, e.g. the prompt the server built
     },
   },
 };
@@ -74,13 +86,38 @@ const iso = (v) => (v == null ? null : new Date(v).toISOString());
 // Every check makes sure the event only touches data of `experimentId`.
 function applyEvent(db, experimentId, { type, body }) {
   switch (type) {
+    case 'score-create': {
+      if (repo.getTraceExperiment(db, body.trace_id) !== experimentId) return 'trace not found in this experiment';
+      const existing = repo.getScoreOwner(db, body.id);
+      if (existing) return existing.trace_id === body.trace_id ? null : 'score id is already used';
+      if (body.observation_id != null && repo.getObservationOwner(db, body.observation_id)?.trace_id !== body.trace_id) {
+        return 'observation not found in this trace';
+      }
+      const comment = capText(body.comment);
+      repo.insertScore(db, {
+        id: body.id, trace_id: body.trace_id, observation_id: body.observation_id ?? null,
+        name: body.name, value: body.value, category: body.category ?? null,
+        source: body.source, comment: comment.text,
+      });
+      return null;
+    }
+    case 'experiment-finish': {
+      repo.finishExperiment(db, { id: experimentId, status: body.status, finished_at: iso(body.finished_at) });
+      return null;
+    }
     case 'trace-create': {
       const owner = repo.getTraceExperiment(db, body.id);
       if (owner !== undefined) return owner === experimentId ? null : 'trace id is already used';
+      if (body.dataset_item_id != null) {
+        const item = repo.getDatasetItem(db, body.dataset_item_id);
+        if (!item || item.dataset_id !== repo.getExperimentRow(db, experimentId)?.dataset_id) {
+          return "dataset item is not in this experiment's dataset";
+        }
+      }
       const input = capText(body.input);
       const metadata = capText(body.metadata);
       repo.insertTrace(db, {
-        id: body.id, experiment_id: experimentId, name: body.name,
+        id: body.id, experiment_id: experimentId, dataset_item_id: body.dataset_item_id ?? null, name: body.name,
         input: input.text, metadata_json: metadata.text, started_at: iso(body.started_at),
         truncated: Number(input.truncated || metadata.truncated),
       });
@@ -117,11 +154,12 @@ function applyEvent(db, experimentId, { type, body }) {
         return 'observation not found in this experiment';
       }
       const output = capText(body.output);
+      const input = capText(body.input);
       repo.updateObservation(db, {
-        id: body.id, output: output.text, status: body.status ?? null,
+        id: body.id, output: output.text, input: input.text, model: body.model ?? null, status: body.status ?? null,
         tokens_in: body.tokens_in ?? null, tokens_out: body.tokens_out ?? null,
         latency_ms: body.latency_ms ?? null, ended_at: iso(body.ended_at),
-        truncated: Number(output.truncated),
+        truncated: Number(output.truncated || input.truncated),
       });
       return null;
     }

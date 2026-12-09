@@ -1,13 +1,20 @@
 // Starts a real app on a random port with an in-memory database and a controllable clock.
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
+import { importDatasets } from '../server/datasets.js';
+import { importSetups } from '../server/setups.js';
 
 export const SECRET = 'test-secret-that-is-at-least-32-characters-long';
 
-export async function startServer({ experimentsDailyCap = 100 } = {}) {
+// seed: load the committed dataset, prompts and setups. llm: a fake model client.
+export async function startServer({ experimentsDailyCap = 100, llmDailyCap = 100, llm = null, seed = false } = {}) {
   const clock = { now: Date.parse('2026-12-09T12:00:00Z') };
   const db = openDb(':memory:');
-  const app = createApp({ db, ingestSecret: SECRET, experimentsDailyCap, now: () => clock.now });
+  if (seed) {
+    importDatasets(db);
+    importSetups(db);
+  }
+  const app = createApp({ db, ingestSecret: SECRET, experimentsDailyCap, llm, llmDailyCap, now: () => clock.now });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });
