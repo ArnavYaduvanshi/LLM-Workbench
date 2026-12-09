@@ -2,7 +2,7 @@
 
 A small, Langfuse-inspired platform for tracing and evaluating LLM apps and agents. It records runs as trace trees, ingests events in batches, runs experiments over a dataset of validated tasks, scores them with code evaluators, and compares experiments side by side.
 
-The full design is in `LLM_Workbench_Design_Document.pdf`. Treat it as the source of truth for scope, architecture, data model, API and eval method. If the code and the document disagree, stop and ask which one is right.
+The full design is in `design.md` (an editable copy of the original `LLM_Workbench_Design_Document.pdf`; section 12 records decisions and known limitations made since). Treat it as the source of truth for scope, architecture, data model, API and eval method. If the code and the document disagree, stop and ask which one is right.
 
 ## How to work with me
 
