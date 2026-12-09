@@ -58,6 +58,11 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - Ingest is idempotent by ID: inserts ignore existing IDs, and updates change only the fields sent. Every event may touch only the token's experiment. Bad events come back as `errors: [{ index, error }]` and do not cancel the batch.
 - The tracing client is `client/src/tracing/client.js`. `observe(opts, fn)` is the design's `trace(name, fn)` decorator; it is named `observe` because it records an observation, not a trace.
 
+## Running locally
+
+- `npm run dev` restarts the server when its code changes; use it while developing.
+- `npm start` loads server code once at startup but serves `dist/` from disk on every request. After pulling or changing server code, restart it, or a newer page will call routes the old server does not have (unknown `/api` routes answer 404 "no API route for …").
+
 ## Model calls and runs
 
 - `POST /api/llm` needs the experiment's ingest token and takes only `{ item_id, followups }`. The server builds the system prompt (the setup's prompt template plus `formatInstructions(type)`) and the first user message (`renderTask(item)`). Both functions live in `client/src/runner/answerFormat.js`, next to the parser. `followups` alternate assistant and user, end with a user turn, and are capped at 6 messages of 8 KB each.

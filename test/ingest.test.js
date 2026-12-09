@@ -106,6 +106,14 @@ test('batch shape and size are checked', async () => {
   assert.equal((await ingest(token, tooMany)).status, 413);
 });
 
+// Regression: a server started before new routes existed answered the new page with a
+// bare "not found", which did not say which request failed or why.
+test('an unknown API route names the request and suggests a restart', async () => {
+  const res = await srv.request('GET', '/api/no-such-route?x=1');
+  assert.equal(res.status, 404);
+  assert.equal(res.body.error, 'no API route for GET /api/no-such-route?x=1 (if the page is newer than the server, restart the server)');
+});
+
 test('an unknown trace is a 404', async () => {
   assert.equal((await srv.request('GET', '/api/traces/does-not-exist')).status, 404);
 });
