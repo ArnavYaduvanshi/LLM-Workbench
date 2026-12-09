@@ -14,6 +14,21 @@ export async function gradeReply(item, replyText, runCode) {
   return evaluate(parsed.files);
 }
 
+// When a model call needed more than one attempt (a retry after a 5xx, network error or
+// short rate limit), each attempt becomes a child of the generation, so retries are visible.
+// Children carry no tokens: those stay on the generation, so totals are not counted twice.
+function recordAttempts(tracer, traceId, generation, attempts) {
+  if (!Array.isArray(attempts) || attempts.length < 2) return;
+  attempts.forEach((a, i) => {
+    const startedAt = generation.startedAt + (a.at_ms ?? 0);
+    const child = tracer.startObservation({
+      traceId, parentId: generation.id, type: 'generation', startedAt,
+      name: `provider attempt ${i + 1}: ${a.outcome}${a.status ? ` (HTTP ${a.status})` : ''}`,
+    });
+    child.end({ status: a.outcome === 'ok' ? 'ok' : 'error', output: a.outcome, latencyMs: a.ms, endedAt: startedAt + (a.ms ?? 0) });
+  });
+}
+
 // Errors that mean later calls would fail too, so the whole run should stop.
 const STOPS_RUN = ['cap', 'rate_limit'];
 
@@ -43,8 +58,20 @@ export async function runItem({ tracer, item, setup, repeat, strategy, callModel
       return tracer.observe(
         { traceId: trace.id, type: 'generation', name: `model turn ${++turn}`, input: { item_id: item.id, followups } },
         async (obs) => {
-          const reply = await callModel(item.id, followups);
-          obs.set({ input: reply.prompt, model: reply.model, tokensIn: reply.tokens_in, tokensOut: reply.tokens_out, output: reply.text });
+          let reply;
+          try {
+            reply = await callModel(item.id, followups);
+          } catch (err) {
+            recordAttempts(tracer, trace.id, obs, err.attempts);
+            throw err;
+          }
+          recordAttempts(tracer, trace.id, obs, reply.attempts);
+          // Latency is the successful attempt as timed by the server, not failed attempts or backoff.
+          const success = reply.attempts?.at(-1);
+          obs.set({
+            input: reply.prompt, model: reply.model, tokensIn: reply.tokens_in, tokensOut: reply.tokens_out,
+            output: reply.text, ...(success?.outcome === 'ok' ? { latencyMs: success.ms } : {}),
+          });
           return reply;
         },
       );

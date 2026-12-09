@@ -13,12 +13,18 @@ const rateLimit = (delay) => fail(429, delay ? { error: { details: [{ '@type': '
 function makeClient(responses, options = {}) {
   const calls = [];
   const waits = [];
+  let clock = 0;
   const client = createGeminiClient({
     apiKey: KEY,
     model: 'test-model',
-    sleep: async (ms) => waits.push(ms),
+    now: () => clock,
+    sleep: async (ms) => {
+      waits.push(ms);
+      clock += ms;
+    },
     fetch: async (url, init) => {
       calls.push({ url, init });
+      clock += 100; // each call to the provider takes 100 ms of fake time
       const next = responses[Math.min(calls.length - 1, responses.length - 1)];
       if (next instanceof Error) throw next;
       return next;
@@ -43,7 +49,10 @@ test('sends the key in a header only, and maps roles and the system prompt', asy
 
 test('returns text and counts thinking tokens as output', async () => {
   const { client } = makeClient([ok('answer')]);
-  assert.deepEqual(await ask(client), { text: 'answer', tokensIn: 10, tokensOut: 7, model: 'test-model' });
+  assert.deepEqual(await ask(client), {
+    text: 'answer', tokensIn: 10, tokensOut: 7, model: 'test-model',
+    attempts: [{ outcome: 'ok', status: 200, at_ms: 0, ms: 100 }],
+  });
 });
 
 test('skips thought parts in the reply text', async () => {
@@ -52,18 +61,34 @@ test('skips thought parts in the reply text', async () => {
   assert.equal((await ask(client)).text, 'final');
 });
 
-test('retries 5xx and network errors with backoff, then succeeds', async () => {
+test('retries 5xx and network errors with backoff, then succeeds, logging every attempt', async () => {
   const { client, calls, waits } = makeClient([fail(503), new TypeError('fetch failed'), ok()]);
-  assert.equal((await ask(client)).text, 'hi');
+  const reply = await ask(client);
+  assert.equal(reply.text, 'hi');
   assert.equal(calls.length, 3);
   assert.deepEqual(waits, [1000, 2000]);
+  assert.deepEqual(reply.attempts, [
+    { outcome: 'http_error', status: 503, at_ms: 0, ms: 100 },
+    { outcome: 'network_error', at_ms: 1100, ms: 100 },
+    { outcome: 'ok', status: 200, at_ms: 3200, ms: 100 },
+  ]);
 });
 
-test('a timeout is retried and reported as a timeout', async () => {
+// Regression: timeouts used to be retried up to 3 times with a 60 s limit. This model can
+// think for over a minute, so a run of 9 items used 19 calls, 10 of them on timed-out attempts.
+test('a timeout is not retried, uses a 180 s limit by default, and is logged', async () => {
   const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
-  const { client, calls } = makeClient([timeout]);
-  await assert.rejects(ask(client), (err) => err instanceof LlmError && /timed out after 60000 ms/.test(err.message) && err.status === 504);
-  assert.equal(calls.length, 3);
+  const { client, calls } = makeClient([timeout, ok()]);
+  await assert.rejects(ask(client), (err) =>
+    err instanceof LlmError && err.kind === 'timeout' && err.status === 504
+    && /timed out after 180000 ms/.test(err.message)
+    && err.attempts.length === 1 && err.attempts[0].outcome === 'timeout');
+  assert.equal(calls.length, 1);
+});
+
+test('a failed call reports its attempts on the error', async () => {
+  const { client } = makeClient([fail(500)]);
+  await assert.rejects(ask(client), (err) => err.attempts.map((a) => a.outcome).join() === 'http_error,http_error,http_error');
 });
 
 test('a 429 with a short retryDelay (per-minute limit) waits that long and retries', async () => {

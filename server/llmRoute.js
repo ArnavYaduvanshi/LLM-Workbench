@@ -60,11 +60,14 @@ export function llmHandler({ db, llm, dailyCap, now }) {
         tokens_in: reply.tokensIn,
         tokens_out: reply.tokensOut,
         model: reply.model,
+        attempts: reply.attempts ?? [],
         // Returned so the runner can record the exact prompt on the generation observation.
         prompt: { system, messages },
       });
     } catch (err) {
-      if (err instanceof LlmError) return res.status(err.status).json({ error: err.message, kind: err.kind });
+      if (err instanceof LlmError) {
+        return res.status(err.status).json({ error: err.message, kind: err.kind, attempts: err.attempts });
+      }
       console.error(`llm: unexpected error: ${err?.message}`);
       res.status(500).json({ error: 'model call failed' });
     }

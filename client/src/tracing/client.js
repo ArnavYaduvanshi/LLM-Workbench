@@ -131,21 +131,21 @@ export function createTracer({
     };
   }
 
-  function startObservation({ traceId, parentId, type, name, input, model } = {}) {
+  // startedAt (ms since epoch) is optional, for recording something that already happened.
+  function startObservation({ traceId, parentId, type, name, input, model, startedAt = Date.now() } = {}) {
     const id = crypto.randomUUID();
-    const startedAt = Date.now();
     enqueue('observation-create', {
       id, trace_id: traceId, parent_id: parentId, type, name,
       input: toText(input), model, started_at: new Date(startedAt).toISOString(),
     });
     return {
       id,
-      end({ output, status = 'ok', tokensIn, tokensOut, input, model } = {}) {
-        const endedAt = Date.now();
+      // latencyMs overrides the measured time, e.g. with the server's time for the successful attempt.
+      end({ output, status = 'ok', tokensIn, tokensOut, input, model, latencyMs, endedAt = Date.now() } = {}) {
         enqueue('observation-update', {
           id, output: toText(output), status, tokens_in: tokensIn, tokens_out: tokensOut,
           input: toText(input), model,
-          latency_ms: endedAt - startedAt, ended_at: new Date(endedAt).toISOString(),
+          latency_ms: latencyMs ?? endedAt - startedAt, ended_at: new Date(endedAt).toISOString(),
         });
       },
     };
@@ -153,12 +153,13 @@ export function createTracer({
 
   // Decorator-style helper: records an observation around fn and returns fn's result.
   // fn receives { id, set } — use id as parentId for child observations, and
-  // set({ output, tokensIn, tokensOut, input, model }) to record more than the return value.
+  // set({ output, tokensIn, tokensOut, input, model, latencyMs }) to record more than the return value.
   // If fn throws, the observation is marked as an error and fn's error is rethrown unchanged.
   async function observe(options, fn) {
-    const obs = startObservation(options);
+    const startedAt = Date.now();
+    const obs = startObservation({ ...options, startedAt });
     const extra = {};
-    const ctx = { id: obs.id, set: (fields) => Object.assign(extra, fields) };
+    const ctx = { id: obs.id, startedAt, set: (fields) => Object.assign(extra, fields) };
     try {
       const result = await fn(ctx);
       obs.end({ output: 'output' in extra ? extra.output : result, ...extra });

@@ -196,7 +196,9 @@ export function getExperimentTraces(db, experimentId) {
               sc.value AS score, sc.category,
               (SELECT COALESCE(SUM(tokens_in), 0)  FROM observations o WHERE o.trace_id = t.id) AS tokens_in,
               (SELECT COALESCE(SUM(tokens_out), 0) FROM observations o WHERE o.trace_id = t.id) AS tokens_out,
-              (SELECT COUNT(*) FROM observations o WHERE o.trace_id = t.id AND o.type = 'generation') AS generations
+              -- model turns: generations that are not provider attempts nested under another generation
+              (SELECT COUNT(*) FROM observations o WHERE o.trace_id = t.id AND o.type = 'generation'
+                 AND NOT EXISTS (SELECT 1 FROM observations p WHERE p.id = o.parent_id AND p.type = 'generation')) AS generations
        FROM traces t
        LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
        WHERE t.experiment_id = ?

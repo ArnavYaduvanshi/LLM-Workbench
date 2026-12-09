@@ -2,10 +2,11 @@
 // through these calls and the tracing client; it never touches the database.
 
 export class ApiError extends Error {
-  constructor(message, { status, kind } = {}) {
+  constructor(message, { status, kind, attempts = [] } = {}) {
     super(message);
     this.status = status;
-    this.kind = kind; // from /api/llm: 'cap' | 'rate_limit' | 'provider' | 'bad_reply'
+    this.kind = kind; // from /api/llm: 'cap' | 'rate_limit' | 'provider' | 'timeout' | 'bad_reply'
+    this.attempts = attempts; // from /api/llm: one entry per call to the provider
   }
 }
 
@@ -20,7 +21,11 @@ export function createApi({ baseUrl = '', fetch: fetchFn = globalThis.fetch } = 
       throw new ApiError(`network error: ${err.message}`, { kind: 'network' });
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(data.error || `HTTP ${res.status}`, { status: res.status, kind: data.kind });
+    if (!res.ok) {
+      throw new ApiError(data.error || `HTTP ${res.status}`, {
+        status: res.status, kind: data.kind, attempts: Array.isArray(data.attempts) ? data.attempts : [],
+      });
+    }
     return data;
   }
 
