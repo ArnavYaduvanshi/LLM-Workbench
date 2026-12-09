@@ -1,0 +1,111 @@
+{
+  "id": 1,
+  "name": "v1",
+  "items": [
+    {
+      "id": 1,
+      "type": "code_writing",
+      "input": "Write a CommonJS module solution.js that exports a function circularRuns(s).\n\ncircularRuns returns the run-length encoding of the string s, where s is treated as a circle: after the last character comes the first one again.\n\n- Each run is a [character, count] pair, for example [\"a\", 3].\n- List the runs in order, starting with the run that contains index 0.\n- If the run at the end of the string continues into the run at the start, they are one run (listed first, with the combined count).\n- Characters are compared exactly, so \"a\" and \"A\" are different.\n- An empty string returns [].\n\nExport it with: module.exports = { circularRuns };",
+      "starter_files": {
+        "solution.js": "function circularRuns(s) {\n  // TODO\n  return [];\n}\n\nmodule.exports = { circularRuns };\n"
+      },
+      "tests": [
+        {
+          "name": "counts runs when nothing wraps",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('aabbbc'), [['a', 2], ['b', 3], ['c', 1]]);"
+        },
+        {
+          "name": "merges the run that wraps from the end to the start",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('aabcca'), [['a', 3], ['b', 1], ['c', 2]]);"
+        },
+        {
+          "name": "merges a wrap even when the start run has length 1",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('baab'), [['b', 2], ['a', 2]]);"
+        },
+        {
+          "name": "a string of one repeated character is a single run",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('zzzz'), [['z', 4]]);"
+        },
+        {
+          "name": "a single character is counted once",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('x'), [['x', 1]]);"
+        },
+        {
+          "name": "an empty string gives no runs",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns(''), []);"
+        },
+        {
+          "name": "comparison is case-sensitive",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('aAa'), [['a', 2], ['A', 1]]);"
+        }
+      ],
+      "reference_solution": {
+        "solution.js": "function circularRuns(s) {\n  const runs = [];\n  for (const ch of s) {\n    const last = runs[runs.length - 1];\n    if (last && last[0] === ch) last[1]++;\n    else runs.push([ch, 1]);\n  }\n  // The last run continues into the first one around the circle.\n  if (runs.length > 1 && runs[0][0] === runs[runs.length - 1][0]) {\n    runs[0][1] += runs.pop()[1];\n  }\n  return runs;\n}\n\nmodule.exports = { circularRuns };\n"
+      }
+    },
+    {
+      "id": 2,
+      "type": "bug_fixing",
+      "input": "This small project finds the next bus. nextDeparture(departures, now) in timetable.js takes an unsorted list of departure times (\"HH:MM\", 24-hour) and the current time, and returns { time, wait } for the next departure at or after now, where wait is the number of minutes until it leaves.\n\n- A departure at exactly now counts, with wait 0.\n- If no departure is left today, the answer is the first one tomorrow.\n- A departure ending in \"*\" is cancelled and must be ignored.\n- If nothing runs, return null.\n\nSome tests fail. Find and fix the bugs. Keep the same files and the same exports.",
+      "starter_files": {
+        "clock.js": "// Time helpers on a 24-hour clock.\n\n// \"HH:MM\" -> minutes after midnight (0..1439).\nfunction toMinutes(hhmm) {\n  const [h, m] = hhmm.split(':').map(Number);\n  return h * 60 + m;\n}\n\n// Minutes you wait from `from` until the clock next shows `to` (0..1439).\nfunction minutesUntil(from, to) {\n  return (to - from) % 1440;\n}\n\nmodule.exports = { toMinutes, minutesUntil };\n",
+        "timetable.js": "const { toMinutes, minutesUntil } = require('./clock.js');\n\n// departures: unsorted list of \"HH:MM\" strings. A trailing \"*\" marks a cancelled departure.\n// now: \"HH:MM\".\n// Returns { time, wait } for the next departure at or after `now`, where wait is in\n// minutes. If none is left today, the next one is tomorrow. Returns null if nothing runs.\nfunction nextDeparture(departures, now) {\n  const nowMin = toMinutes(now);\n  let best = null;\n  for (const time of departures) {\n    const wait = minutesUntil(nowMin, toMinutes(time));\n    if (best === null || wait < best.wait) best = { time, wait };\n  }\n  return best;\n}\n\nmodule.exports = { nextDeparture };\n"
+      },
+      "tests": [
+        {
+          "name": "picks the soonest upcoming departure from an unsorted list",
+          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['07:15', '09:40', '08:05'], '08:00'), { time: '08:05', wait: 5 });"
+        },
+        {
+          "name": "a bus leaving right now counts, with wait 0",
+          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['08:00', '08:30'], '08:00'), { time: '08:00', wait: 0 });"
+        },
+        {
+          "name": "wraps past midnight to the first bus tomorrow",
+          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['06:00', '23:30'], '23:45'), { time: '06:00', wait: 375 });"
+        },
+        {
+          "name": "a bus that just left means waiting almost a full day",
+          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['05:00'], '05:01'), { time: '05:00', wait: 1439 });"
+        },
+        {
+          "name": "skips cancelled departures",
+          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['08:05*', '08:20'], '08:00'), { time: '08:20', wait: 20 });"
+        },
+        {
+          "name": "returns null when every departure is cancelled",
+          "code": "const { nextDeparture } = require('./timetable.js');\nassert.equal(nextDeparture(['08:05*', '09:00*'], '08:00'), null);"
+        },
+        {
+          "name": "returns null for an empty timetable",
+          "code": "const { nextDeparture } = require('./timetable.js');\nassert.equal(nextDeparture([], '12:00'), null);"
+        },
+        {
+          "name": "minutesUntil counts forward across midnight",
+          "code": "const { minutesUntil } = require('./clock.js');\nassert.equal(minutesUntil(1430, 10), 20);"
+        }
+      ],
+      "reference_solution": {
+        "clock.js": "// Time helpers on a 24-hour clock.\n\n// \"HH:MM\" -> minutes after midnight (0..1439).\nfunction toMinutes(hhmm) {\n  const [h, m] = hhmm.split(':').map(Number);\n  return h * 60 + m;\n}\n\n// Minutes you wait from `from` until the clock next shows `to` (0..1439).\nfunction minutesUntil(from, to) {\n  return (((to - from) % 1440) + 1440) % 1440;\n}\n\nmodule.exports = { toMinutes, minutesUntil };\n",
+        "timetable.js": "const { toMinutes, minutesUntil } = require('./clock.js');\n\n// departures: unsorted list of \"HH:MM\" strings. A trailing \"*\" marks a cancelled departure.\n// now: \"HH:MM\".\n// Returns { time, wait } for the next departure at or after `now`, where wait is in\n// minutes. If none is left today, the next one is tomorrow. Returns null if nothing runs.\nfunction nextDeparture(departures, now) {\n  const nowMin = toMinutes(now);\n  let best = null;\n  for (const time of departures) {\n    if (time.endsWith('*')) continue;\n    const wait = minutesUntil(nowMin, toMinutes(time));\n    if (best === null || wait < best.wait) best = { time, wait };\n  }\n  return best;\n}\n\nmodule.exports = { nextDeparture };\n"
+      }
+    },
+    {
+      "id": 3,
+      "type": "extraction",
+      "input": "Read the email thread below and return only a JSON object with exactly these keys:\n- room: the room name only, without the floor\n- date: the meeting date as YYYY-MM-DD\n- start, end: 24-hour times as HH:MM\n- attendees: the number of people, as a number\n- booked_by: the name of the person who asked for the booking, as written in the From line, without the email address\n\nWhen messages disagree, the most recent message wins.\n\nFrom: Priya Nair <priya.nair@example.org>\nSent: Mon 3 Mar 2025 09:12\nSubject: RE: RE: room for the quarterly review\n\nScratch the room I asked for below, Orchid is being repainted that week.\nJuniper is free, so let's take that instead. Same day, but move the whole\nmeeting half an hour later. Also, Dev's team is joining, so we're 14 now.\n\n-----Original message-----\nFrom: Priya Nair <priya.nair@example.org>\nSent: Fri 28 Feb 2025 16:40\nSubject: RE: room for the quarterly review\n\nCould we get Orchid (3rd floor) on Wednesday 5 March, 2pm till 3:30pm?\nWe'll be 11 people. Please put the booking under my name.\n\n-----Original message-----\nFrom: Facilities Desk <rooms@example.org>\nSent: Fri 28 Feb 2025 11:02\nSubject: room for the quarterly review\n\nHi all, reply with the room, date, time and headcount for your quarterly review by Monday.",
+      "starter_files": {
+        "answer.json": "{\"room\":\"Orchid\",\"date\":\"2025-03-05\",\"start\":\"14:00\",\"end\":\"15:30\",\"attendees\":11,\"booked_by\":\"Priya Nair\"}"
+      },
+      "expected_json": {
+        "room": "Juniper",
+        "date": "2025-03-05",
+        "start": "14:30",
+        "end": "16:00",
+        "attendees": 14,
+        "booked_by": "Priya Nair"
+      },
+      "reference_solution": "{\"room\":\"Juniper\",\"date\":\"2025-03-05\",\"start\":\"14:30\",\"end\":\"16:00\",\"attendees\":14,\"booked_by\":\"Priya Nair\"}"
+    }
+  ]
+}
