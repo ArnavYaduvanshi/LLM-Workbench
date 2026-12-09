@@ -127,6 +127,52 @@ test('rate-limit waits are not counted as model or trace latency', async () => {
   }
 });
 
+test('provider retries show as child attempts; tokens and model turns are not double counted', async () => {
+  const attempts = [
+    { outcome: 'http_error', status: 503, at_ms: 0, ms: 40000 },
+    { outcome: 'ok', status: 200, at_ms: 41000, ms: 25000 },
+  ];
+  const base = scriptedLlm();
+  const llm = { model: 'fake-model', complete: async (args) => ({ ...(await base.complete(args)), attempts }) };
+  const srv = await startServer({ seed: true, llm });
+  try {
+    const result = await run(srv, { repeats: 1 });
+    const { body } = await srv.request('GET', `/api/experiments/${result.experimentId}`);
+    const first = body.traces[0];
+    assert.equal(first.generations, 1);
+    assert.equal(first.tokens_in, 100);
+    const trace = (await srv.request('GET', `/api/traces/${first.id}`)).body;
+    const generation = trace.observations.find((o) => o.type === 'generation');
+    assert.equal(generation.latency_ms, 25000); // the successful attempt only
+    assert.deepEqual(generation.children.map((c) => [c.name, c.status, c.latency_ms, c.tokens_in]), [
+      ['provider attempt 1: http_error (HTTP 503)', 'error', 40000, null],
+      ['provider attempt 2: ok (HTTP 200)', 'ok', 25000, null],
+    ]);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a timed-out call is scored api_error and its attempt is in the trace', async () => {
+  const { LlmError: Err } = await import('../server/llm/gemini.js');
+  const llm = {
+    model: 'fake-model',
+    complete: async ({ beforeAttempt }) => {
+      beforeAttempt();
+      throw new Err('model call failed: timed out after 180000 ms', { status: 504, kind: 'timeout', attempts: [{ outcome: 'timeout', at_ms: 0, ms: 180000 }] });
+    },
+  };
+  const srv = await startServer({ seed: true, llm });
+  try {
+    const result = await run(srv, { repeats: 1 });
+    assert.equal(result.stoppedBecause, null); // a timeout is not a reason to stop the whole run
+    const { body } = await srv.request('GET', `/api/experiments/${result.experimentId}`);
+    assert.deepEqual(body.traces.map((t) => t.category), ['api_error', 'api_error', 'api_error']);
+  } finally {
+    await srv.close();
+  }
+});
+
 test('the pacer spaces calls at least the given interval apart', async () => {
   let clock = 0;
   const waits = [];
