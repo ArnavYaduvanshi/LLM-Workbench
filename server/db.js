@@ -57,6 +57,26 @@ CREATE INDEX IF NOT EXISTS idx_observations_trace  ON observations(trace_id);
 CREATE INDEX IF NOT EXISTS idx_observations_parent ON observations(parent_id);
 CREATE INDEX IF NOT EXISTS idx_traces_experiment   ON traces(experiment_id);
 
+CREATE TABLE IF NOT EXISTS datasets (
+  id   INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE
+);
+
+-- JSON columns hold text; the functions below parse them on the way out.
+-- reference_solution: a file map (code items) or the answer text (extraction).
+CREATE TABLE IF NOT EXISTS dataset_items (
+  id                 INTEGER PRIMARY KEY,
+  dataset_id         INTEGER NOT NULL REFERENCES datasets(id),
+  type               TEXT NOT NULL CHECK (type IN ('code_writing', 'bug_fixing', 'extraction')),
+  input              TEXT NOT NULL,
+  expected_json      TEXT,
+  starter_files_json TEXT NOT NULL,
+  tests_json         TEXT,
+  reference_solution TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_dataset_items_dataset ON dataset_items(dataset_id);
+
 CREATE TABLE IF NOT EXISTS daily_counters (
   day   TEXT NOT NULL,
   name  TEXT NOT NULL,
@@ -108,6 +128,63 @@ export function createExperiment(db, { model, note, started_at }) {
 
 export function experimentExists(db, id) {
   return db.prepare('SELECT 1 FROM experiments WHERE id = ?').get(id) !== undefined;
+}
+
+// --- datasets ---
+
+export function upsertDataset(db, { id, name }) {
+  db.prepare(
+    'INSERT INTO datasets (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name',
+  ).run(id, name);
+}
+
+export function upsertDatasetItem(db, item) {
+  const json = (v) => (v === undefined || v === null ? null : JSON.stringify(v));
+  db.prepare(
+    `INSERT INTO dataset_items
+       (id, dataset_id, type, input, expected_json, starter_files_json, tests_json, reference_solution)
+     VALUES (@id, @dataset_id, @type, @input, @expected_json, @starter_files_json, @tests_json, @reference_solution)
+     ON CONFLICT (id) DO UPDATE SET
+       dataset_id = excluded.dataset_id, type = excluded.type, input = excluded.input,
+       expected_json = excluded.expected_json, starter_files_json = excluded.starter_files_json,
+       tests_json = excluded.tests_json, reference_solution = excluded.reference_solution`,
+  ).run({
+    id: item.id,
+    dataset_id: item.dataset_id,
+    type: item.type,
+    input: item.input,
+    expected_json: json(item.expected_json),
+    starter_files_json: json(item.starter_files),
+    tests_json: json(item.tests),
+    reference_solution: JSON.stringify(item.reference_solution),
+  });
+}
+
+export function listDatasets(db) {
+  return db
+    .prepare(
+      `SELECT d.id, d.name, COUNT(i.id) AS item_count
+       FROM datasets d LEFT JOIN dataset_items i ON i.dataset_id = d.id
+       GROUP BY d.id ORDER BY d.id`,
+    )
+    .all();
+}
+
+export function getDataset(db, id) {
+  const dataset = db.prepare('SELECT id, name FROM datasets WHERE id = ?').get(id);
+  if (!dataset) return undefined;
+  const rows = db.prepare('SELECT * FROM dataset_items WHERE dataset_id = ? ORDER BY id').all(id);
+  const parse = (text) => (text === null ? null : JSON.parse(text));
+  dataset.items = rows.map((row) => ({
+    id: row.id,
+    type: row.type,
+    input: row.input,
+    expected_json: parse(row.expected_json),
+    starter_files: parse(row.starter_files_json),
+    tests: parse(row.tests_json),
+    reference_solution: parse(row.reference_solution),
+  }));
+  return dataset;
 }
 
 // --- traces and observations ---
