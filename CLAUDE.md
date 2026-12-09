@@ -46,6 +46,8 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - `experiments.dataset_id` and `setup_id` have no foreign keys until the datasets and setups tables exist.
 - `daily_counters(day, name, count)` backs the daily-cap middleware (`server/middleware/dailyCap.js`). Days are UTC.
 - `datasets` and `dataset_items` follow the design columns. Item ids are integers that are fixed in `datasets/v1.json`. `reference_solution` holds a file map for code items, or the answer text for extraction. For extraction, `starter_files["answer.json"]` is a plausible wrong answer that the checker must reject, and `tests` holds one rule `{ field, match }` per expected key. A `text` rule compares strings ignoring case, surrounding whitespace and repeated whitespace. An `exact` rule must match exactly; use it for dates, times and other formats the prompt states, and for numbers. If the whole answer is one Markdown code fence, the fence is removed before JSON parsing; prose around the JSON is still `bad_format`.
+- `prompts` and `setups` follow the design columns and come from `seed/setups.json` (imported by `server/setups.js`, which upserts by id on every start). A prompt template holds the task framing only.
+- `scores` has an extra `category` column (one of the failure categories, or NULL on a pass). The runner records one `pass` score (value 1 or 0, `source = "code"`) per item run, linked to its evaluator observation. When the experiment seed export and import are built in step 7, they must carry `category`.
 - The dataset import (`server/datasets.js`) upserts by id on every start, so the committed file is the source of truth. It never runs code. `npm test` validates every item (the starter must fail, the reference must pass).
 
 ## Ingest protocol
@@ -55,6 +57,14 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - `POST /api/ingest` takes `Authorization: Bearer <token>` and `{ events: [{ type, body }] }`, with at most 100 events. The types are `trace-create`, `trace-update`, `observation-create` and `observation-update`. The client creates the IDs.
 - Ingest is idempotent by ID: inserts ignore existing IDs, and updates change only the fields sent. Every event may touch only the token's experiment. Bad events come back as `errors: [{ index, error }]` and do not cancel the batch.
 - The tracing client is `client/src/tracing/client.js`. `observe(opts, fn)` is the design's `trace(name, fn)` decorator; it is named `observe` because it records an observation, not a trace.
+
+## Model calls and runs
+
+- `POST /api/llm` needs the experiment's ingest token and takes only `{ item_id, followups }`. The server builds the system prompt (the setup's prompt template plus `formatInstructions(type)`) and the first user message (`renderTask(item)`). Both functions live in `client/src/runner/answerFormat.js`, next to the parser. `followups` alternate assistant and user, end with a user turn, and are capped at 6 messages of 8 KB each.
+- The answer format for code items is a `File: <path>` line followed by the whole file in a fenced block. The parser tolerates Markdown around the header and any fence label. Extraction answers are plain JSON (a fence around the whole answer is allowed).
+- `DAILY_CAP` (default 20) counts every call to the provider, retries included. The Gemini adapter retries 5xx errors, network errors and timeouts (60 s per attempt, 3 attempts). It retries a 429 only when the provider asks for a wait of 30 s or less.
+- The current key's free tier allows 5 calls a minute and 20 a day. The runner waits 13 s between calls. Rate-limit waits happen before a trace opens or between turns, never inside an observation, so they never count as latency.
+- The runner (`client/src/runner/`) lives in the browser. `runItem` is the shared lifecycle; setups are strategies in `runExperiment.js` `STRATEGIES`. A failed model call is scored `api_error`, and a cap or rate-limit error stops the run (the experiment status becomes `stopped`).
 
 ## Sandbox
 

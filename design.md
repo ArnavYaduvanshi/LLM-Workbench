@@ -98,8 +98,9 @@ observations(id, trace_id, parent_id, type, name, input, output, model,
              started_at, ended_at, truncated)
              -- type: generation | tool | evaluator
              -- parent_id must already exist in the same trace (checked at ingest)
-scores(id, trace_id, observation_id, name, value, source, comment)
+scores(id, trace_id, observation_id, name, value, category, source, comment)
              -- source: code | human | llm_judge
+             -- category: failure category, NULL on a pass
 prompts(id, name, version, template, label, created_at)
 datasets(id, name)
 dataset_items(id, dataset_id, type, input, expected_json, starter_files_json,
@@ -237,6 +238,12 @@ Decisions made during the build that refine or change the first draft.
 | Extraction items keep a plausible wrong answer in `starter_files["answer.json"]` | Gives extraction a starter that must fail, like the code items |
 | Extraction checks use one rule per field in `tests`: `text` (case and whitespace normalised, strings only) or `exact` | Names should not fail on capitalisation. Dates, times and numbers must follow the format the prompt states, because following the format is part of the task |
 | A Markdown code fence around the whole extraction answer is removed before parsing; prose around it is `bad_format` | Models often fence JSON even when told not to. Prose still breaks "return only a JSON object" |
+| `scores` has a `category` column | The dashboard breaks pass rates down by failure category; a real column keeps those queries simple |
+| `/api/llm` takes the experiment token and only `{ item_id, followups }`; the server builds the whole prompt | The proxy cannot be used as a chatbot, model calls are tied to capped experiments, and the client cannot change the system prompt |
+| Prompt versions hold task framing only; output-format rules come from code next to the parser (`answerFormat.js`) | A prompt edit cannot silently break parsing and turn every result into `bad_format` |
+| Code answers use `File: <path>` plus a fenced block per file | Models produce this reliably; code inside JSON strings often breaks on escaping, which would measure escaping instead of the task |
+| `DAILY_CAP` defaults to 20 and counts every provider call, retries included; the runner waits 13 s between calls | The current free-tier key allows 20 calls a day and 5 a minute |
+| Rate-limit waits happen outside traces and observations | Otherwise every latency would include the wait (a bug caught in a browser check, now covered by a test) |
 | Steps 5 and 6 use the 3 draft items; 5 to 7 more are added at the start of step 7, before the full run, for 8 to 10 in total | The prompt format, answer parsing and retry feedback are settled on 3 items first, which is cheaper to change and uses less model quota |
 | Repeats stay at 3 per item and setup | Repeats measure run-to-run variation on the same item; the paired comparison counts items, so more items help more than more repeats |
 
@@ -249,5 +256,6 @@ Decisions made during the build that refine or change the first draft.
 - **Best-effort sandbox.** See section 9. The Worker removes network APIs, runs under a CSP that blocks network and script loading, and is killed after 2 s, but it is not a security boundary like a container. Not covered: memory exhaustion (a huge allocation can crash the tab before the timeout), and CPU use within the 2 s.
 - **The grader shares a realm with the code.** Code under test runs in the same JavaScript realm as the harness. The harness keeps private copies of the builtins it compares with, and hides its own functions, but code that patches other builtins (for example `Array.prototype`) could still interfere with the tests. This is best effort against an unlikely attack, not a guarantee.
 - **The CSP depends on the browser.** The blocking was verified in Chromium (Edge). Other browsers should apply a worker's own CSP header too, but this has not been tested.
+- **Model quota.** The current key allows 20 calls a day and 5 a minute. A setup A run of 3 items with 3 repeats is 9 calls; setup B can use up to 3 calls per run. A full step 7 run (10 items, 3 repeats, A and B) needs up to about 120 calls, which is 6 or more days on this key. Our daily count resets at 00:00 UTC, while Google's resets on its own schedule, and local and deployed servers keep separate counts for the same key.
 - **Small dataset.** With 8 to 10 items the comparison demonstrates the method rather than proving a difference. For example, if B fixes 5 items and breaks none, the exact McNemar p-value is still about 0.06, and a 70% pass rate over 30 runs has a Wilson interval of about 52% to 83%.
 - **Dataset edits change history.** Editing an item in `datasets/v1.json` also changes it for experiments that already ran. Give an item a new id when its meaning changes.
