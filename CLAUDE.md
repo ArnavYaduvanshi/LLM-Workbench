@@ -45,6 +45,8 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - `observations.parent_id` must point to an observation that already exists in the same trace (checked at ingest), which makes cycles impossible.
 - `experiments.dataset_id` and `setup_id` have no foreign keys until the datasets and setups tables exist.
 - `daily_counters(day, name, count)` backs the daily-cap middleware (`server/middleware/dailyCap.js`). Days are UTC.
+- `datasets` and `dataset_items` follow the design columns. Item ids are integers that are fixed in `datasets/v1.json`. `reference_solution` holds a file map for code items, or the answer text for extraction. For extraction, `starter_files["answer.json"]` is a plausible wrong answer that the checker must reject.
+- The dataset import (`server/datasets.js`) upserts by id on every start, so the committed file is the source of truth. It never runs code. `npm test` validates every item (the starter must fail, the reference must pass).
 
 ## Ingest protocol
 
@@ -53,6 +55,16 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - `POST /api/ingest` takes `Authorization: Bearer <token>` and `{ events: [{ type, body }] }`, with at most 100 events. The types are `trace-create`, `trace-update`, `observation-create` and `observation-update`. The client creates the IDs.
 - Ingest is idempotent by ID: inserts ignore existing IDs, and updates change only the fields sent. Every event may touch only the token's experiment. Bad events come back as `errors: [{ index, error }]` and do not cancel the batch.
 - The tracing client is `client/src/tracing/client.js`. `observe(opts, fn)` is the design's `trace(name, fn)` decorator; it is named `observe` because it records an observation, not a trace.
+
+## Sandbox
+
+- `client/src/sandbox/harness.js` is shared by the browser Worker and the Node test runner. It has no imports, and every export is a declaration that starts with `export `.
+- `/sandbox-worker.js` is built by the server from `harness.js` (with `export ` removed) plus `worker-main.js`, wrapped in one function so that no harness name is a global. It is served with the CSP `default-src 'none'; script-src 'unsafe-eval'`.
+- Inside the Worker, `lockdown` removes the network APIs, nested workers and `postMessage` from the global object and its prototype chain. The Worker refuses to run if any of them is still reachable.
+- A fresh Worker is used for every run, with a 2 s hard limit through `terminate()`.
+- `test/support/nodeSandbox.js` runs only our own task files, never model output.
+- Failure categories: a parse error is `syntax_error`, an `AssertionError` from our `assert` is `wrong_output`, any other throw is `runtime_error`, a killed run is `timeout`, and unparseable extraction output is `bad_format`.
+- The real browser checks (blocking and timeout) run on `/sandbox`.
 
 ## Security rules
 

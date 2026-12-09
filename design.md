@@ -109,6 +109,8 @@ setups(id, name, kind, prompt_id, config_json)
 experiments(id, dataset_id, setup_id, model, status, note, started_at, finished_at)
 daily_counters(day, name, count)
              -- backs the daily-cap middleware; day is a UTC date
+             -- dataset_items.type: code_writing | bug_fixing | extraction
+             -- reference_solution: file map (code items) or answer text (extraction)
 ```
 
 `truncated` (0/1) is set when a text field was longer than 20 KB (UTF-8) and was cut; the cut text ends with `…[truncated]` and the trace viewer shows a badge. `started_at` and `ended_at` on observations sit next to `latency_ms` so the tree can order siblings by time and keep the start time of an observation that failed partway.
@@ -228,6 +230,11 @@ Decisions made during the build that refine or change the first draft.
 | Ingest tokens are HMAC-signed, 90-minute lifetime | No database lookup per batch; long enough for a full run |
 | `POST /api/experiments` is capped per UTC day | It is open (no accounts), so anyone can get a token |
 | Postgres may replace SQLite later | All SQL is in `server/db.js`, so the switch stays in one file |
+| Sandbox Worker is a real script URL (`/sandbox-worker.js`) with CSP `default-src 'none'; script-src 'unsafe-eval'` | Removing globals cannot block `import()`, which is syntax; the CSP makes the browser refuse every network and script load. Checked on `/sandbox` with a probe, and a control without the CSP shows that the probe catches a missing CSP |
+| `postMessage` is removed inside the Worker as well, and the whole script is wrapped in one function | Generated code could otherwise post a fake passing result, or call or replace harness functions |
+| Task files are validated in Node `worker_threads` during `npm test`, and generated code runs only in the browser Worker | Node cannot run a browser Worker. Validating there catches a broken item on every test run, and the server never runs model output |
+| Dataset import upserts by id on every start | The committed `datasets/v1.json` stays the source of truth while items are being written |
+| Extraction items keep a plausible wrong answer in `starter_files["answer.json"]` | Gives extraction a starter that must fail, like the code items |
 
 **Known limitations**
 
@@ -235,4 +242,7 @@ Decisions made during the build that refine or change the first draft.
 - **Open experiment creation.** Anyone can create an experiment and get an ingest token. The daily cap, the 100-event batch limit, the 20 KB text cap and the per-experiment token scope limit the damage; they do not prevent abuse.
 - **Cold starts.** The free plan sleeps when idle, so the first visit can take 30 to 60 seconds.
 - **Slow or overloaded model.** During step 1 the model returned HTTP 503 (high demand) and one call took over a minute. `/api/llm` needs a request timeout as well as retries with backoff.
-- **Best-effort sandbox.** See section 9: the Worker sandbox removes network APIs and enforces a timeout, but it is not a security boundary like a container.
+- **Best-effort sandbox.** See section 9. The Worker removes network APIs, runs under a CSP that blocks network and script loading, and is killed after 2 s, but it is not a security boundary like a container. Not covered: memory exhaustion (a huge allocation can crash the tab before the timeout), and CPU use within the 2 s.
+- **The grader shares a realm with the code.** Code under test runs in the same JavaScript realm as the harness. The harness keeps private copies of the builtins it compares with, and hides its own functions, but code that patches other builtins (for example `Array.prototype`) could still interfere with the tests. This is best effort against an unlikely attack, not a guarantee.
+- **The CSP depends on the browser.** The blocking was verified in Chromium (Edge). Other browsers should apply a worker's own CSP header too, but this has not been tested.
+- **Dataset edits change history.** Editing an item in `datasets/v1.json` also changes it for experiments that already ran. Give an item a new id when its meaning changes.

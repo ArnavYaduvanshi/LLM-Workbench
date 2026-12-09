@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import TraceView from './TraceView.jsx';
+import SandboxPage from './SandboxPage.jsx';
 
-// No router library: the only routes so far are "/" and "/traces/:id".
+// No router library: the routes so far are "/", "/traces/:id" and "/sandbox".
 export default function App() {
   const traceMatch = window.location.pathname.match(/^\/traces\/([^/]+)\/?$/);
   return (
@@ -9,7 +10,13 @@ export default function App() {
       <h1>
         <a href="/">LLM Workbench</a>
       </h1>
-      {traceMatch ? <TraceView id={decodeURIComponent(traceMatch[1])} /> : <Home />}
+      {traceMatch ? (
+        <TraceView id={decodeURIComponent(traceMatch[1])} />
+      ) : window.location.pathname.replace(/\/$/, '') === '/sandbox' ? (
+        <SandboxPage />
+      ) : (
+        <Home />
+      )}
     </main>
   );
 }
@@ -24,5 +31,12 @@ function Home() {
       .catch(() => setHealth('API unreachable'));
   }, []);
 
-  return <p>Status: {health}</p>;
+  return (
+    <>
+      <p>Status: {health}</p>
+      <p>
+        <a href="/sandbox">Sandbox checks</a>: validate the dataset items and probe the sandbox in this browser.
+      </p>
+    </>
+  );
 }
