@@ -524,3 +524,22 @@ export function insertSeedRow(db, table, row) {
      ON CONFLICT (id) DO NOTHING`,
   ).run(values);
 }
+
+// --- compare ---
+
+// Every run of one experiment with its item, repeat and pass score, for the item-by-item
+// comparison. Ordered by item, then start time.
+export function getExperimentRuns(db, experimentId) {
+  return db
+    .prepare(
+      `SELECT t.id AS trace_id, t.dataset_item_id AS item_id, i.type,
+              json_extract(t.metadata_json, '$.repeat') AS repeat,
+              sc.value AS score, sc.category
+       FROM traces t
+       LEFT JOIN dataset_items i ON i.id = t.dataset_item_id
+       LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
+       WHERE t.experiment_id = ?
+       ORDER BY t.dataset_item_id, t.started_at, t.rowid`,
+    )
+    .all(experimentId);
+}
