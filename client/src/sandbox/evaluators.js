@@ -19,14 +19,17 @@ export function stripCodeFence(text) {
   return match ? match[1] : text;
 }
 
+// Strings are compared in Unicode NFC form in both modes, so "á" typed as one character and
+// "a" + a combining accent are equal. Accents are still required: "Tomas" is not "Tomás".
 // "text": strings compared ignoring case, leading/trailing space and repeated spaces.
 // "exact": the value must match exactly (used for formats the prompt states, and numbers).
-const normalizeText = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+const nfc = (v) => (typeof v === 'string' ? v.normalize('NFC') : v);
+const normalizeText = (s) => nfc(s).trim().replace(/\s+/g, ' ').toLowerCase();
 function fieldMatches(actual, expected, mode) {
   if (mode === 'text') {
     return typeof actual === 'string' && typeof expected === 'string' && normalizeText(actual) === normalizeText(expected);
   }
-  return deepEqual(actual, expected);
+  return deepEqual(nfc(actual), nfc(expected));
 }
 
 // Extraction: the answer is JSON text. rules is [{ field, match }], one per expected key.
