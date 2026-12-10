@@ -14,11 +14,11 @@ services:
         generateValue: true
       - key: EXPERIMENTS_DAILY_CAP
         value: "20"
-      # Model calls per UTC day, retries included. The free tier of the current key allows 20.
+      # Model calls per UTC day, retries included. The free tier of the current key and model allows 500.
       - key: DAILY_CAP
-        value: "20"
+        value: "500"
       - key: GEMINI_MODEL
-        value: gemini-3.8-flash
+        value: gemini-3.5-flash-lite
       # Entered by hand in the Render dashboard; never stored in the repo.
       - key: GEMINI_API_KEY
         sync: false
