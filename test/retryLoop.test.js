@@ -40,8 +40,8 @@ const right = {
 };
 const wrong = {
   1: fileBlocks(byId(1).starter_files), // the stub returns []
-  2: fileBlocks({ 'timetable.js': byId(2).reference_solution['timetable.js'] }), // midnight bug still there
-  3: JSON.stringify({ ...byId(3).expected_json, room: 'Orchid' }),
+  2: fileBlocks({ 'dates.js': byId(2).reference_solution['dates.js'] }), // three bugs still there
+  3: JSON.stringify({ ...byId(3).expected_json, order_id: 'PO-7780' }),
 };
 
 async function runB(llm, repeats = 1) {
@@ -86,8 +86,8 @@ test('the second request carries the previous answer and feedback, in order', as
     const retry = llm.calls.find((c) => c.itemId === 3 && c.attempt === 2);
     assert.deepEqual(retry.messages.map((m) => m.role), ['user', 'assistant', 'user']);
     assert.equal(retry.messages[1].text, wrong[3]);
-    assert.match(retry.messages[2].text, /These fields are wrong: room\./);
-    assert.ok(!retry.messages[2].text.includes('Juniper'), 'the answer key leaked into feedback');
+    assert.match(retry.messages[2].text, /These fields are wrong: order_id\./);
+    assert.ok(!retry.messages[2].text.includes('PO-7781'), 'the answer key leaked into feedback');
   } finally {
     await srv.close();
   }
