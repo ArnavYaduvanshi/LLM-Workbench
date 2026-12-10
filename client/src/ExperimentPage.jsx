@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { passRate } from './format.js';
+import { passRate, WILSON_NOTE } from './format.js';
 
 // One experiment: a row per item run with its score, tokens and time, linking to the trace.
 export default function ExperimentPage({ id }) {
@@ -39,13 +39,13 @@ export default function ExperimentPage({ id }) {
         {experiment.note && ` · ${experiment.note}`}
       </p>
       <p>
-        <strong>{passed} of {counted}</strong> counted runs passed
+        <strong title={WILSON_NOTE}>{passRate(passed, counted)}</strong> counted runs passed
         {scored.length < traces.length && ` (${traces.length - scored.length} run(s) have no score yet)`}.
         {apiErrors > 0 && ` ${apiErrors} run(s) failed with an API error and are not counted.`}
       </p>
       {summary && summary.by_type.length > 0 && (
         <p>
-          By task type:{' '}
+          <span title={WILSON_NOTE}>By task type (95% range):</span>{' '}
           {summary.by_type.map((t, i) => (
             <span key={t.type}>{i > 0 && ' · '}{t.type} {passRate(t.passed, t.runs)}</span>
           ))}

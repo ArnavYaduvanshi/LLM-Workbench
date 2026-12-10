@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { passRate } from './format.js';
+import { passRate, WILSON_NOTE } from './format.js';
 
 // Two experiments side by side: headline numbers, the summary in plain words, and every item
 // with each run linked to its trace. The choice lives in the URL (/compare?a=1&b=2), so a
@@ -72,7 +72,7 @@ function Comparison({ data }) {
   const rows = [
     ['Setup', a.setup_name, b.setup_name],
     ['Model', a.model, b.model],
-    ['Pass rate', passRate(a.passed_count ?? 0, a.scored_count), passRate(b.passed_count ?? 0, b.scored_count)],
+    ['Pass rate (95% range)', passRate(a.passed_count ?? 0, a.scored_count), passRate(b.passed_count ?? 0, b.scored_count)],
     ['API errors (not counted)', a.api_error_count, b.api_error_count],
     ['Turns / run', a.avg_turns?.toFixed(1) ?? '', b.avg_turns?.toFixed(1) ?? ''],
     ['Tokens / run', round(a.tokens_per_run), round(b.tokens_per_run)],
@@ -87,7 +87,7 @@ function Comparison({ data }) {
         </thead>
         <tbody>
           {rows.map(([label, x, y]) => (
-            <tr key={label}><th>{label}</th><td>{x}</td><td>{y}</td></tr>
+            <tr key={label}><th title={label.startsWith('Pass rate') ? WILSON_NOTE : undefined}>{label}</th><td>{x}</td><td>{y}</td></tr>
           ))}
         </tbody>
       </table>
