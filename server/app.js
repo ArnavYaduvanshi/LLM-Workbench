@@ -5,13 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ping, createExperiment, getTrace, getObservations, getScores, listDatasets, getDataset,
-  datasetExists, setupExists, listSetups, listExperiments, getExperimentRow, getExperimentTraces, getExperimentSummary,
+  datasetExists, setupExists, listSetups, listExperiments, getExperimentRow, getExperimentTraces, getExperimentSummary, getExperimentRuns,
 } from './db.js';
 import { llmHandler } from './llmRoute.js';
 import { buildSandboxScript, SANDBOX_CSP } from './sandboxScript.js';
 import { createIngestToken } from './tokens.js';
 import { ingestBatch, MAX_EVENTS } from './ingest.js';
 import { buildTree } from './tree.js';
+import { compareExperiments } from './compare.js';
 import { dailyCap } from './middleware/dailyCap.js';
 import { requireIngestToken } from './middleware/ingestAuth.js';
 
@@ -80,6 +81,27 @@ export function createApp({
     const experiment = getExperimentRow(db, parseId(req.params.id));
     if (!experiment) return res.status(404).json({ error: 'experiment not found' });
     res.json({ experiment, traces: getExperimentTraces(db, experiment.id), summary: getExperimentSummary(db, experiment.id) });
+  });
+
+  // Two experiments on the same dataset, item by item: GET /api/compare?a=ID&b=ID.
+  // a is the baseline; "fixed" and "broken" describe b against it. Setups and models may differ.
+  app.get('/api/compare', (req, res) => {
+    const a = parseId(String(req.query.a ?? ''));
+    const b = parseId(String(req.query.b ?? ''));
+    if (Number.isNaN(a) || Number.isNaN(b)) return res.status(400).json({ error: 'a and b must be experiment ids' });
+    if (a === b) return res.status(400).json({ error: 'pick two different experiments' });
+    const rows = listExperiments(db);
+    const ea = rows.find((e) => e.id === a);
+    const eb = rows.find((e) => e.id === b);
+    if (!ea || !eb) return res.status(404).json({ error: `experiment ${!ea ? a : b} not found` });
+    if (ea.dataset_id !== eb.dataset_id) {
+      return res.status(400).json({ error: 'experiments ran on different datasets, so their items cannot be paired' });
+    }
+    const result = compareExperiments(
+      { experiment: ea, runs: getExperimentRuns(db, a) },
+      { experiment: eb, runs: getExperimentRuns(db, b) },
+    );
+    res.json({ a: ea, b: eb, ...result });
   });
 
   // The same token as ingest: model calls are tied to a capped, server-created experiment.
