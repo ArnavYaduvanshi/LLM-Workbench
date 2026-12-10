@@ -77,6 +77,16 @@ test('extraction checker: "text" fields ignore case and spacing, "exact" fields 
   assert.deepEqual(check({ room: 'Juniper', date: '2025-03-05', count: 14 }), [false, true, true]);
 });
 
+test('extraction checker: strings compare in NFC form, and accents are still required', () => {
+  const expected = { host: 'Tomás Ferreira', city: 'São Paulo' };
+  const rules = [{ field: 'host', match: 'text' }, { field: 'city', match: 'exact' }];
+  const check = (answer) => checkExtraction(JSON.stringify(answer), expected, rules).results.map((r) => r.ok);
+  const decomposed = (s) => s.normalize('NFD');
+  assert.notEqual(decomposed('Tomás'), 'Tomás'); // the test input really is a different code point sequence
+  assert.deepEqual(check({ host: decomposed('tomás ferreira'), city: decomposed('São Paulo') }), [true, true]);
+  assert.deepEqual(check({ host: 'Tomas Ferreira', city: 'Sao Paulo' }), [false, false]);
+});
+
 test('stripCodeFence removes one fence around the whole answer, and nothing else', () => {
   assert.equal(stripCodeFence('```json\n{"a":1}\n```'), '{"a":1}');
   assert.equal(stripCodeFence('  ```JSON\r\n{"a":1}\r\n```  \n'), '{"a":1}');
