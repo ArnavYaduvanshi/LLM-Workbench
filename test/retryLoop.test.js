@@ -45,7 +45,7 @@ const wrong = {
 };
 
 async function runB(llm, repeats = 1) {
-  const srv = await startServer({ seed: true, llm });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm });
   const api = createApi({ baseUrl: srv.baseUrl });
   const setup = (await api.listSetups()).find((s) => s.kind === 'retry_loop');
   const result = await runExperiment({
@@ -134,7 +134,7 @@ test('a model error on a retry ends the item as api_error, without more attempts
 });
 
 test('the rate-limit wait between attempts is outside every observation', async () => {
-  const srv = await startServer({ seed: true, llm: scriptedLlm({ 1: [wrong[1], right[1]], 2: [right[2]], 3: [right[3]] }) });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm({ 1: [wrong[1], right[1]], 2: [right[2]], 3: [right[3]] }) });
   try {
     const api = createApi({ baseUrl: srv.baseUrl });
     const setup = (await api.listSetups()).find((s) => s.kind === 'retry_loop');
@@ -148,8 +148,11 @@ test('the rate-limit wait between attempts is outside every observation', async 
       assert.ok(generation.latency_ms < 300, `${generation.name} latency includes the wait`);
     }
     // The experiment table splits the time: the one wait between attempts is wait time, not model time.
+    // The pacer spaces call starts 400 ms apart, so the wait is 400 ms minus attempt 1's own work.
     const [retried, ...firstTry] = traces;
-    assert.ok(retried.wait_ms >= 350 && retried.wait_ms < 1000, `wait_ms ${retried.wait_ms}`);
+    const span = (o) => Date.parse(o.ended_at) - Date.parse(o.started_at);
+    const attempt1Work = span(trace.observations[0]) + span(trace.observations[0].children[0]);
+    assert.ok(Math.abs(retried.wait_ms + attempt1Work - 400) < 60, `wait_ms ${retried.wait_ms}, attempt 1 took ${attempt1Work} ms`);
     assert.ok(retried.model_ms < 300, `model_ms ${retried.model_ms}`);
     assert.ok(retried.test_ms >= 0);
     // An item that passed first time had no wait inside its trace (the wait is before it opens).
