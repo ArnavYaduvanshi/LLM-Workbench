@@ -352,3 +352,75 @@ Each step has the same parts:
 2. Delete or rename your local database (or start with `DB_PATH=data/empty.db`), run `npm start`, and look for "Imported 2 saved experiment(s)" in the log.
 3. The home page shows A 25/27 (93%) and B 26/26 (100%) with 1 API error not counted.
 4. After you push, Render's fresh disk should show the same two experiments.
+
+---
+
+## Step 8: Compare view with the regression diff and a paired test
+
+**What.** A `/compare` page puts two experiments side by side:
+- the headline numbers;
+- every item with each run linked to its trace;
+- which items B fixed or broke against A (the regression diff);
+- an exact paired test, and the result in plain words with its limits.
+
+Done when two experiments are shown side by side.
+
+**How.**
+1. **Server.**
+   - `getExperimentRuns` (`server/db.js`) lists every run of an experiment: item, type, repeat (read from the trace metadata with `json_extract`), score, category.
+   - `server/compare.js` is pure functions with no SQL, so each piece is tested on its own:
+     - `itemStats(runs)` groups runs by item and counts counted, passed and API-error runs.
+     - `itemChange(a, b)` decides fixed / broken / same / no data by pass fraction. It compares `b.passed × a.counted` with `a.passed × b.counted`, so 2/3 and 4/6 are equal without rounding.
+     - `signTest(fixed, broken)` is the exact two-sided p-value: `2 × P(X ≤ min)` for `X ~ Binomial(n, ½)`, capped at 1. It builds C(n, k) step by step instead of using factorials.
+     - `describe(...)` writes the sentence: what changed, whether the split is evidence, and the limits.
+     - `compareExperiments(a, b)` puts it together.
+2. **Route.** `GET /api/compare?a=ID&b=ID` answers:
+   - 400 for a missing or non-numeric id, or the same id twice;
+   - 404 for an unknown experiment;
+   - 400 for different datasets.
+
+   It returns both experiments' headline rows (from `listExperiments`) plus the comparison.
+3. **Page.** `client/src/ComparePage.jsx`:
+   - Two dropdowns; A is the baseline. The choice is kept in the URL with `history.replaceState`, so a comparison can be shared. Without a choice it compares the two latest.
+   - A headline table, the summary sentence, and the item table. Each run is a ✓ / ✗ / API mark linking to its trace.
+   - It notes when the models differ.
+
+**What the seeded runs show.** Compared with #1 (A), #2 (B) fixed 1 item (#4: 1/3 → 3/3) and broke none; 8 did not change, and #6 counts as 2/2 for B because its API-error run is not counted. Exact sign test p = 1.00: one changed item is no evidence either way.
+
+**Why.**
+- **Pass fraction per item (your choice a):**
+  - It uses all repeats.
+  - It needs no arbitrary pairing of "repeat 1 with repeat 1".
+  - It handles API errors simply: the fraction is over counted runs only.
+- **The sign test on items:** McNemar's test looks only at the pairs that changed: B better vs B worse. With items as pairs, that's a binomial test on fixed vs broken. "Exact" means no normal approximation, which matters with this few items.
+- **Paired test in step 8 (your choice):**
+  - `design.md` listed it under Tier 2 in the scope table but asked for it in step 8 and `CLAUDE.md`. The scope table is now fixed.
+  - Without the test, "B fixed 1 item" would read like a win.
+- **Same dataset required, models may differ (your choice):** items must match to pair them, and model-vs-model on one setup fits the model-agnostic direction.
+- **The choice in the URL (your choice):** a comparison is a link you can share.
+- **Pure functions in `compare.js`:** the statistics can be tested with hand-computed numbers, without a server.
+
+**Alternatives.**
+- **Pairing:**
+  - (b) Majority per item (pass if 2 of 3). Classic McNemar, but 1/3 and 0/3 both count as a fail, and a 1–1 split after an API error needs a tie rule.
+  - (c) Pair by repeat number (27 pairs). The p-value looks stronger than it is, because the runs of one item are not independent. On the seed it gives p = 0.5 instead of 1.0.
+- **Paired test in Tier 2:** smaller step 8, but the plain-words result would have no test behind it.
+- **Requiring the same model:** stricter, but rules out comparing models.
+- **Checkboxes on the home table:** adds selection state to the home page.
+- **A normal-approximation McNemar (chi-square):** wrong for small counts.
+
+**Bugs.** No product bugs. One slip in the browser check: a `sed` rewrite of the page-reading script broke its JavaScript escaping, so every page read "NO TABLE". I rewrote the script by hand rather than trusting the edit.
+
+**Tests added** (`test/compare.test.js`):
+- Exact p-values against hand calculations: (5, 0) → 0.0625, (6, 0) → 0.03125, (8, 2) → 0.109375, (20, 5) → 0.004077; symmetric, and capped at 1.
+- Pass-fraction rules: API errors and unscored runs are not counted; 2/3 equals 4/6; no data.
+- The summary sentence in both cases, "not evidence" and "unlikely by chance".
+- Route validation.
+- The real seed: B fixed #4, broke nothing, #6 is 2/2 with 1 API error, p = 1.
+
+**Verify.**
+1. `npm test` (140 tests).
+2. `npm run build`, restart the server, open `/compare` (it defaults to #1 vs #2).
+3. Swap the dropdowns: the URL changes and the sentence says #1 "broke 1 item".
+4. Open `/compare?a=1&b=1`: it shows "pick two different experiments".
+5. Click a ✗ under #4 in the A column to open that failing trace.

@@ -42,10 +42,10 @@ Primary user: a developer iterating on prompts or small agents.
 | Tier 1: must ship                                                 | Tier 2: add if Tier 1 is live                                    | Tier 3: later                               |
 |-------------------------------------------------------------------|------------------------------------------------------------------|---------------------------------------------|
 | Trace and observation tables with a tree viewer                   | Tool-using agent (read_file, write_file, run_tests)              | Human thumbs on traces                      |
-| Ingestion client with batching, used by the runner                | Regression diff with a paired test                               | CI gate (GitHub Action)                     |
+| Ingestion client with batching, used by the runner                |                                                                  | CI gate (GitHub Action)                     |
 | Dataset of validated tasks, experiments, code-graded scores       | Seeded prompt versions compared on pass rate, tokens and latency | Prompt edit UI with labels                  |
 | Setup A (single shot) and setup B (retry loop with test feedback) | Wilson intervals on the dashboard                                | LLM-as-judge evaluator                      |
-| Experiment compare view                                           |                                                                  | Rate limiter as middleware, second provider |
+| Experiment compare view, regression diff with a paired test       |                                                                  | Rate limiter as middleware, second provider |
 | Seeded results, deploy, README with documented limits             |                                                                  |                                             |
 
 Tag the v1 release commit and build later work on a separate branch.
@@ -167,7 +167,7 @@ Write slightly unusual variants of common problems, since the model may have mem
 
 **Scores and metrics.** The code evaluator records pass or fail plus a failure category as a score. Report pass rate by task type and overall; steps and tool calls per item; tokens per item and per solved item; latency. Show a Wilson score interval around each pass rate so readers can see when a difference is within noise.
 
-**Comparing experiments.** Both experiments run the same items, so compare item by item: which flipped from fail to pass and which from pass to fail (the regression diff). Run a paired test (McNemar) on the flips. Report it in words, for example 'B fixed 8 items and broke 2'.
+**Comparing experiments.** Both experiments run the same items, so compare item by item: which flipped from fail to pass and which from pass to fail (the regression diff). Run a paired test (McNemar) on the flips. Report it in words, for example 'B fixed 8 items and broke 2'. As built (step 8): with repeats, an item's result is its pass fraction over counted runs, and the paired test is an exact sign test on fixed vs broken items, which is McNemar's test on items.
 
 **Threats to validity (document in the README).** Small item count, one model, hand-written tasks, possible memorization, nondeterminism, JavaScript only. State these limits plainly alongside the results.
 
@@ -259,6 +259,10 @@ Decisions made during the build that refine or change the first draft.
 | `max_attempts` must be 1 to 4; follow-up messages may be up to 20 KB each | Each retry adds 2 follow-ups and `/api/llm` allows 6. A follow-up can be the model's previous answer, which can be longer than the 8 KB limit set in step 5 |
 | Model switched from `gemini-3.8-flash` to `gemini-3.5-flash-lite`; `DAILY_CAP` set to 500 | The flash-lite free tier allows 500 calls a day instead of 20, so a full step 7 run fits in one day. Experiments record their model, so earlier runs stay labelled and are not compared with new ones |
 | The experiment table shows model time, test time, wait time and total for each run | In setup B the trace includes the rate-limit wait between attempts, so total time alone made B look slow. Wait time is the trace time not covered by any attempt or test run, computed by the server from the observations, so it also works for old traces |
+| The regression diff and its paired test are built in step 8 (Tier 1) | The scope table listed them under Tier 2 while build step 8 and CLAUDE.md asked for them; the test is small, and without it the plain-words result has nothing behind it |
+| Items are compared by pass fraction over counted runs: higher in B is "fixed", lower is "broken", equal is "same"; an item with no counted run on one side is "no data" and left out. The paired test is an exact two-sided sign test on fixed vs broken items (McNemar's test applied to items) | Uses every repeat without pairing runs by an arbitrary repeat number, and handles API errors by counting only real results. Pairing by repeat would treat the runs of one item as independent and overstate the evidence |
+| Two experiments can be compared only on the same dataset; setups and models may differ, and the page notes a model difference | Items must match to be paired. Comparing two models on one setup is a real use case for a model-agnostic workbench |
+| The compare page keeps its choice in the URL (`/compare?a=1&b=2`), with A as the baseline | A comparison can be shared as a link |
 | Repeats stay at 3 per item and setup | Repeats measure run-to-run variation on the same item; the paired comparison counts items, so more items help more than more repeats |
 
 **Known limitations**
