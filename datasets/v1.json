@@ -132,6 +132,284 @@
         "booked_by": "Priya Nair"
       },
       "reference_solution": "{\"room\":\"Juniper\",\"date\":\"2025-03-05\",\"start\":\"14:30\",\"end\":\"16:00\",\"attendees\":14,\"booked_by\":\"Priya Nair\"}"
+    },
+    {
+      "id": 4,
+      "type": "code_writing",
+      "input": "Write a CommonJS module solution.js that exports a function wrapText(text, width).\n\nwrapText breaks text into lines of at most width characters and returns them as an array of strings. width is a whole number, 1 or more.\n\n- Words are separated by spaces. Several spaces in a row count as one, and no line starts or ends with a space.\n- Fill each line greedily: put the next word on the current line if it fits (with one space before it), otherwise start a new line.\n- A \"\\n\" in the text always starts a new line. An empty line (or a line of only spaces) between two \"\\n\" becomes \"\" in the result, and so does a \"\\n\" at the very end.\n- A word longer than width is cut into pieces of exactly width characters (the last piece may be shorter). The first piece always starts a new line, even if part of the word would fit on the current line. Each piece is its own line, except that later words may join the last piece if they fit.\n- An empty text returns [\"\"].\n\nExport it with: module.exports = { wrapText };",
+      "starter_files": {
+        "solution.js": "function wrapText(text, width) {\n  // TODO\n  return [];\n}\n\nmodule.exports = { wrapText };\n"
+      },
+      "tests": [
+        {
+          "name": "fills lines greedily",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('the quick brown fox', 10), ['the quick', 'brown fox']);"
+        },
+        {
+          "name": "a word that exactly fills the line still fits",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('abc defg', 8), ['abc defg']);\nassert.deepEqual(wrapText('abc defgh', 8), ['abc', 'defgh']);"
+        },
+        {
+          "name": "extra spaces collapse and are trimmed",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('  a   b  ', 5), ['a b']);"
+        },
+        {
+          "name": "a long word is cut into width-sized pieces on new lines",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('hi abcdefghij', 4), ['hi', 'abcd', 'efgh', 'ij']);"
+        },
+        {
+          "name": "a long word starts a new line even when part of it would fit",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('ab cdefghi', 5), ['ab', 'cdefg', 'hi']);"
+        },
+        {
+          "name": "later words may join the last piece of a cut word",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('abcdefgh xy', 6), ['abcdef', 'gh xy']);\nassert.deepEqual(wrapText('abcdef xy', 3), ['abc', 'def', 'xy']);"
+        },
+        {
+          "name": "line breaks in the text are kept",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('one two\\nthree', 20), ['one two', 'three']);"
+        },
+        {
+          "name": "empty lines and a trailing line break give empty strings",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('a\\n\\nb', 5), ['a', '', 'b']);\nassert.deepEqual(wrapText('a\\n   ', 5), ['a', '']);\nassert.deepEqual(wrapText('a\\n', 5), ['a', '']);"
+        },
+        {
+          "name": "an empty text is one empty line",
+          "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('', 5), ['']);"
+        }
+      ],
+      "reference_solution": {
+        "solution.js": "function wrapText(text, width) {\n  const lines = [];\n  for (const paragraph of text.split('\\n')) {\n    const words = paragraph.split(' ').filter(Boolean);\n    if (words.length === 0) {\n      lines.push('');\n      continue;\n    }\n    let line = '';\n    for (let word of words) {\n      if (word.length > width) {\n        if (line) lines.push(line);\n        while (word.length > width) {\n          lines.push(word.slice(0, width));\n          word = word.slice(width);\n        }\n        line = word;\n      } else if (!line) {\n        line = word;\n      } else if (line.length + 1 + word.length <= width) {\n        line += ' ' + word;\n      } else {\n        lines.push(line);\n        line = word;\n      }\n    }\n    lines.push(line);\n  }\n  return lines;\n}\n\nmodule.exports = { wrapText };\n"
+      }
+    },
+    {
+      "id": 5,
+      "type": "code_writing",
+      "input": "Write a CommonJS module solution.js that exports a function compareVersions(a, b).\n\ncompareVersions returns -1 if version a comes before b, 1 if it comes after, and 0 if they are equal. Our versions follow these house rules (they are not exactly semver):\n\n- A version may start with \"v\" or \"V\", which is ignored.\n- The main part is 1 to 4 whole numbers separated by dots, for example \"2\", \"1.4\" or \"1.2.3.4\". Missing parts count as 0, so \"1.2\" equals \"1.2.0\". Parts compare as numbers, so \"1.10\" comes after \"1.9\", and leading zeros do not matter (\"1.02\" equals \"1.2\").\n- After the main part there may be a pre-release: \"-\" followed by identifiers separated by dots, for example \"1.0.0-beta.2\". A version with a pre-release comes before the same main version without one.\n- Two pre-releases compare identifier by identifier from the left. Identifiers made only of digits compare as numbers. Other identifiers compare alphabetically ignoring case (compare their lowercase forms). A digits-only identifier comes before any other identifier. If all shared identifiers are equal, the pre-release with fewer identifiers comes first (\"alpha\" before \"alpha.1\").\n- Anything after a \"+\" is build information and is ignored, so \"1.0.0+build.5\" equals \"1.0.0\".\n\nExport it with: module.exports = { compareVersions };",
+      "starter_files": {
+        "solution.js": "function compareVersions(a, b) {\n  // TODO\n  return 0;\n}\n\nmodule.exports = { compareVersions };\n"
+      },
+      "tests": [
+        {
+          "name": "main parts compare as numbers, not text",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.10.0', '1.9.0'), 1);\nassert.equal(compareVersions('1.9', '1.10'), -1);"
+        },
+        {
+          "name": "missing parts count as zero",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.2', '1.2.0'), 0);\nassert.equal(compareVersions('1.2.0.1', '1.2'), 1);"
+        },
+        {
+          "name": "a leading v and leading zeros are ignored",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('v1.02', '1.2'), 0);\nassert.equal(compareVersions('V2', 'v1.9.9'), 1);"
+        },
+        {
+          "name": "a pre-release comes before its release",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0.0-rc.1', '1.0.0'), -1);\nassert.equal(compareVersions('1.0.0', '1.0.0-rc.1'), 1);"
+        },
+        {
+          "name": "the main part decides before the pre-release does",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0.1-alpha', '1.0.0'), 1);"
+        },
+        {
+          "name": "digits-only pre-release identifiers compare as numbers",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-beta.10', '1.0-beta.2'), 1);"
+        },
+        {
+          "name": "a digits-only identifier comes before a text one",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-1', '1.0-alpha'), -1);"
+        },
+        {
+          "name": "a shorter pre-release comes first when the rest is equal",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-alpha', '1.0-alpha.1'), -1);"
+        },
+        {
+          "name": "text identifiers ignore case",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-RC.1', '1.0-rc.1'), 0);\nassert.equal(compareVersions('1.0-Beta', '1.0-alpha'), 1);"
+        },
+        {
+          "name": "build information is ignored",
+          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0.0+build.9', '1.0.0+build.1'), 0);\nassert.equal(compareVersions('2.0.0-rc.1+x', '2.0.0-rc.1'), 0);"
+        }
+      ],
+      "reference_solution": {
+        "solution.js": "function parse(version) {\n  let s = version;\n  if (s[0] === 'v' || s[0] === 'V') s = s.slice(1);\n  const plus = s.indexOf('+');\n  if (plus !== -1) s = s.slice(0, plus);\n  const dash = s.indexOf('-');\n  const main = (dash === -1 ? s : s.slice(0, dash)).split('.').map(Number);\n  const pre = dash === -1 ? [] : s.slice(dash + 1).split('.');\n  return { main, pre };\n}\n\nfunction sign(x, y) {\n  return x < y ? -1 : x > y ? 1 : 0;\n}\n\nfunction compareIdentifiers(x, y) {\n  const xNum = /^[0-9]+$/.test(x);\n  const yNum = /^[0-9]+$/.test(y);\n  if (xNum && yNum) return sign(Number(x), Number(y));\n  if (xNum) return -1;\n  if (yNum) return 1;\n  return sign(x.toLowerCase(), y.toLowerCase());\n}\n\nfunction compareVersions(a, b) {\n  const x = parse(a);\n  const y = parse(b);\n  for (let i = 0; i < 4; i++) {\n    const c = sign(x.main[i] ?? 0, y.main[i] ?? 0);\n    if (c !== 0) return c;\n  }\n  if (x.pre.length === 0 && y.pre.length === 0) return 0;\n  if (x.pre.length === 0) return 1;\n  if (y.pre.length === 0) return -1;\n  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {\n    const c = compareIdentifiers(x.pre[i], y.pre[i]);\n    if (c !== 0) return c;\n  }\n  return sign(x.pre.length, y.pre.length);\n}\n\nmodule.exports = { compareVersions };\n"
+      }
+    },
+    {
+      "id": 6,
+      "type": "bug_fixing",
+      "input": "This small project prices a shopping cart. cartTotal(lines, codes) in cart.js takes cart lines [{ sku, price, qty }], where price is a string such as \"19.99\", and a list of discount codes. It returns { subtotal, discount, total }, all in whole cents (integers).\n\n- subtotal is the sum of price × qty over all lines.\n- \"TENOFF\" takes 10% off; the amount taken off is rounded to the nearest cent, halves rounding up. \"FIVE\" takes 5.00 off.\n- When both codes are used, the percentage comes off first and the fixed amount after it, whatever order the codes are given in.\n- Unknown codes are ignored, and a code given twice counts once.\n- The total never goes below 0, and discount is subtotal minus total.\n- cartTotal must not change the lines or the codes it is given, so calling it twice gives the same answer.\n\nSome tests fail. Find and fix the bugs. Keep the same files and the same exports.",
+      "starter_files": {
+        "money.js": "// Prices arrive as strings with two decimals, for example \"19.99\".\n\n// \"19.99\" -> 1999 cents.\nfunction toCents(price) {\n  return Math.floor(parseFloat(price) * 100);\n}\n\nmodule.exports = { toCents };\n",
+        "discounts.js": "// Discount codes. apply(cents) returns the amount after the discount, in cents.\nconst CODES = {\n  TENOFF: { kind: 'percent', apply: (cents) => cents - Math.round(cents / 10) },\n  FIVE: { kind: 'fixed', apply: (cents) => cents - 500 },\n};\n\n// Applies each known code once: percentage codes first, then fixed amounts.\nfunction applyDiscounts(cents, codes) {\n  let result = cents;\n  const used = new Set();\n  for (const code of [...codes].sort()) {\n    if (!CODES[code] || used.has(code)) continue;\n    used.add(code);\n    result = CODES[code].apply(result);\n  }\n  return result;\n}\n\nmodule.exports = { applyDiscounts };\n",
+        "cart.js": "const { toCents } = require('./money.js');\nconst { applyDiscounts } = require('./discounts.js');\n\n// lines: [{ sku, price: \"19.99\", qty }]; codes: list of discount code strings.\n// Returns { subtotal, discount, total } in whole cents.\nfunction cartTotal(lines, codes) {\n  let subtotal = 0;\n  for (const line of lines) {\n    line.price = toCents(line.price);\n    subtotal += line.price * line.qty;\n  }\n  const total = Math.max(0, applyDiscounts(subtotal, codes));\n  return { subtotal, discount: subtotal - total, total };\n}\n\nmodule.exports = { cartTotal };\n"
+      },
+      "tests": [
+        {
+          "name": "converts prices to cents without losing a cent",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([{ sku: 'mug', price: '19.99', qty: 1 }], []), { subtotal: 1999, discount: 0, total: 1999 });"
+        },
+        {
+          "name": "multiplies small prices by quantity exactly",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([{ sku: 'pen', price: '0.29', qty: 3 }], []), { subtotal: 87, discount: 0, total: 87 });"
+        },
+        {
+          "name": "TENOFF rounds half a cent up",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([{ sku: 'lamp', price: '19.95', qty: 1 }], ['TENOFF']), { subtotal: 1995, discount: 200, total: 1795 });"
+        },
+        {
+          "name": "the percentage comes off before the fixed amount",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([{ sku: 'desk', price: '100.00', qty: 1 }], ['TENOFF', 'FIVE']), { subtotal: 10000, discount: 1500, total: 8500 });"
+        },
+        {
+          "name": "the order the codes are given in does not matter",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([{ sku: 'desk', price: '100.00', qty: 1 }], ['FIVE', 'TENOFF']), { subtotal: 10000, discount: 1500, total: 8500 });"
+        },
+        {
+          "name": "unknown codes are ignored and a repeated code counts once",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([{ sku: 'chair', price: '50.00', qty: 1 }], ['TENOFF', 'BOGUS', 'TENOFF']), { subtotal: 5000, discount: 500, total: 4500 });"
+        },
+        {
+          "name": "the total never goes below zero",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([{ sku: 'sticker', price: '3.00', qty: 1 }], ['FIVE']), { subtotal: 300, discount: 300, total: 0 });"
+        },
+        {
+          "name": "does not change its inputs, so a second call gives the same answer",
+          "code": "const { cartTotal } = require('./cart.js');\nconst lines = [{ sku: 'mug', price: '4.50', qty: 2 }, { sku: 'pen', price: '1.25', qty: 4 }];\nconst codes = ['FIVE', 'TENOFF'];\nconst before = JSON.stringify({ lines, codes });\nconst first = cartTotal(lines, codes);\nconst second = cartTotal(lines, codes);\nassert.equal(JSON.stringify({ lines, codes }), before);\nassert.deepEqual(second, first);\nassert.deepEqual(first, { subtotal: 1400, discount: 640, total: 760 });"
+        },
+        {
+          "name": "an empty cart costs nothing",
+          "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([], ['TENOFF']), { subtotal: 0, discount: 0, total: 0 });"
+        }
+      ],
+      "reference_solution": {
+        "money.js": "// Prices arrive as strings with two decimals, for example \"19.99\".\n\n// \"19.99\" -> 1999 cents.\nfunction toCents(price) {\n  return Math.round(parseFloat(price) * 100);\n}\n\nmodule.exports = { toCents };\n",
+        "discounts.js": "// Discount codes. apply(cents) returns the amount after the discount, in cents.\nconst CODES = {\n  TENOFF: { kind: 'percent', apply: (cents) => cents - Math.round(cents / 10) },\n  FIVE: { kind: 'fixed', apply: (cents) => cents - 500 },\n};\n\n// Applies each known code once: percentage codes first, then fixed amounts.\nfunction applyDiscounts(cents, codes) {\n  const known = [...new Set(codes)].filter((code) => CODES[code]);\n  const ordered = [\n    ...known.filter((code) => CODES[code].kind === 'percent'),\n    ...known.filter((code) => CODES[code].kind === 'fixed'),\n  ];\n  let result = cents;\n  for (const code of ordered) result = CODES[code].apply(result);\n  return result;\n}\n\nmodule.exports = { applyDiscounts };\n",
+        "cart.js": "const { toCents } = require('./money.js');\nconst { applyDiscounts } = require('./discounts.js');\n\n// lines: [{ sku, price: \"19.99\", qty }]; codes: list of discount code strings.\n// Returns { subtotal, discount, total } in whole cents.\nfunction cartTotal(lines, codes) {\n  let subtotal = 0;\n  for (const line of lines) subtotal += toCents(line.price) * line.qty;\n  const total = Math.max(0, applyDiscounts(subtotal, codes));\n  return { subtotal, discount: subtotal - total, total };\n}\n\nmodule.exports = { cartTotal };\n"
+      }
+    },
+    {
+      "id": 7,
+      "type": "bug_fixing",
+      "input": "This small project is an in-memory cache. createCache({ capacity, ttlMs, now }) in cache.js returns { get(key), set(key, value), size() }. now() returns the current time in milliseconds; it is passed in so tests can control time.\n\n- An entry expires ttlMs after it was last set. At exactly ttlMs after that it is already expired.\n- get(key) returns the value of a live entry and makes that key the most recently used. For a missing or expired key it returns undefined (and an expired entry is removed).\n- set(key, value) stores the value and makes the key the most recently used, also when it overwrites an existing key.\n- If a set leaves more than capacity entries, expired entries are removed first; if there are still too many, the least recently used entry is removed.\n- size() counts live entries only.\n\nSome tests fail. Find and fix the bugs. Keep the same files and the same exports.",
+      "starter_files": {
+        "expiry.js": "// An entry is { value, setAt }. It expires ttlMs after setAt.\nfunction isExpired(entry, nowMs, ttlMs) {\n  return nowMs - entry.setAt > ttlMs;\n}\n\nmodule.exports = { isExpired };\n",
+        "cache.js": "const { isExpired } = require('./expiry.js');\n\n// A least-recently-used cache whose entries expire ttlMs after they were set.\n// A Map keeps keys in insertion order, so its first key is the least recently used.\nfunction createCache({ capacity, ttlMs, now }) {\n  const entries = new Map();\n\n  function get(key) {\n    const entry = entries.get(key);\n    if (!entry) return undefined;\n    if (isExpired(entry, now(), ttlMs)) {\n      entries.delete(key);\n      return undefined;\n    }\n    return entry.value;\n  }\n\n  function set(key, value) {\n    entries.set(key, { value, setAt: now() });\n    if (entries.size > capacity) {\n      for (const [k, e] of entries) if (isExpired(e, now(), ttlMs)) entries.delete(k);\n      if (entries.size > capacity) entries.delete(entries.keys().next().value);\n    }\n  }\n\n  function size() {\n    return entries.size;\n  }\n\n  return { get, set, size };\n}\n\nmodule.exports = { createCache };\n"
+      },
+      "tests": [
+        {
+          "name": "returns what was set",
+          "code": "const { createCache } = require('./cache.js');\nconst c = createCache({ capacity: 2, ttlMs: 1000, now: () => 0 });\nc.set('a', 1);\nassert.equal(c.get('a'), 1);\nassert.equal(c.get('zzz'), undefined);\nassert.equal(c.size(), 1);"
+        },
+        {
+          "name": "removes the least recently set key when full",
+          "code": "const { createCache } = require('./cache.js');\nconst c = createCache({ capacity: 2, ttlMs: 1000, now: () => 0 });\nc.set('a', 1); c.set('b', 2); c.set('c', 3);\nassert.equal(c.get('a'), undefined);\nassert.equal(c.get('b'), 2);\nassert.equal(c.get('c'), 3);"
+        },
+        {
+          "name": "get makes a key the most recently used",
+          "code": "const { createCache } = require('./cache.js');\nconst c = createCache({ capacity: 2, ttlMs: 1000, now: () => 0 });\nc.set('a', 1); c.set('b', 2);\nc.get('a');\nc.set('c', 3);\nassert.equal(c.get('a'), 1);\nassert.equal(c.get('b'), undefined);"
+        },
+        {
+          "name": "overwriting a key makes it the most recently used",
+          "code": "const { createCache } = require('./cache.js');\nconst c = createCache({ capacity: 2, ttlMs: 1000, now: () => 0 });\nc.set('a', 1); c.set('b', 2); c.set('a', 3);\nc.set('c', 4);\nassert.equal(c.get('a'), 3);\nassert.equal(c.get('b'), undefined);"
+        },
+        {
+          "name": "an entry is expired at exactly ttlMs",
+          "code": "const { createCache } = require('./cache.js');\nlet t = 0;\nconst c = createCache({ capacity: 2, ttlMs: 100, now: () => t });\nc.set('a', 1);\nt = 99;\nassert.equal(c.get('a'), 1);\nt = 100;\nassert.equal(c.get('a'), undefined);"
+        },
+        {
+          "name": "overwriting a key restarts its expiry",
+          "code": "const { createCache } = require('./cache.js');\nlet t = 0;\nconst c = createCache({ capacity: 2, ttlMs: 100, now: () => t });\nc.set('a', 1);\nt = 60; c.set('a', 2);\nt = 120;\nassert.equal(c.get('a'), 2);"
+        },
+        {
+          "name": "size counts only live entries",
+          "code": "const { createCache } = require('./cache.js');\nlet t = 0;\nconst c = createCache({ capacity: 5, ttlMs: 100, now: () => t });\nc.set('a', 1);\nt = 50; c.set('b', 2);\nt = 100;\nassert.equal(c.size(), 1);"
+        },
+        {
+          "name": "expired entries go before a live one is evicted",
+          "code": "const { createCache } = require('./cache.js');\nlet t = 0;\nconst c = createCache({ capacity: 2, ttlMs: 100, now: () => t });\nc.set('a', 1);\nt = 10; c.set('b', 2);\nt = 20; c.get('a');\nt = 105; c.set('c', 3);\nassert.equal(c.get('b'), 2);\nassert.equal(c.get('c'), 3);\nassert.equal(c.get('a'), undefined);"
+        }
+      ],
+      "reference_solution": {
+        "expiry.js": "// An entry is { value, setAt }. It expires ttlMs after setAt.\nfunction isExpired(entry, nowMs, ttlMs) {\n  return nowMs - entry.setAt >= ttlMs;\n}\n\nmodule.exports = { isExpired };\n",
+        "cache.js": "const { isExpired } = require('./expiry.js');\n\n// A least-recently-used cache whose entries expire ttlMs after they were set.\n// A Map keeps keys in insertion order, so its first key is the least recently used.\nfunction createCache({ capacity, ttlMs, now }) {\n  const entries = new Map();\n\n  function get(key) {\n    const entry = entries.get(key);\n    if (!entry) return undefined;\n    entries.delete(key);\n    if (isExpired(entry, now(), ttlMs)) return undefined;\n    entries.set(key, entry);\n    return entry.value;\n  }\n\n  function set(key, value) {\n    entries.delete(key);\n    entries.set(key, { value, setAt: now() });\n    if (entries.size > capacity) {\n      for (const [k, e] of entries) if (isExpired(e, now(), ttlMs)) entries.delete(k);\n      if (entries.size > capacity) entries.delete(entries.keys().next().value);\n    }\n  }\n\n  function size() {\n    let live = 0;\n    for (const e of entries.values()) if (!isExpired(e, now(), ttlMs)) live++;\n    return live;\n  }\n\n  return { get, set, size };\n}\n\nmodule.exports = { createCache };\n"
+      }
+    },
+    {
+      "id": 8,
+      "type": "extraction",
+      "input": "Read the messages below and return only a JSON object with exactly these keys:\n- date: the final date of the workshop as YYYY-MM-DD\n- start: the final start time, 24-hour, as HH:MM\n- duration_minutes: the final length of the workshop in minutes, as a number\n- venue: the final venue name only, without the floor or level\n- host: the full name of the person running the workshop, as written in the From line\n\nWhen messages disagree, the most recent message wins. Messages are listed newest first. A relative day (\"tomorrow\", \"next week\") is counted from the date the message was sent.\n\nFrom: Tomás Ferreira <tomas.ferreira@example.org>\nSent: Thu 12 Jun 2025 08:05\nSubject: RE: RE: data-cleaning workshop\n\nUpdate again, sorry. The Lisbon Room fell through, so we are back in the Harbour Annex after all. The day and time from my last message still stand, but let's keep it to an hour and a half so people can catch the ferry.\n\nFrom: Ana Costa <ana.costa@example.org>\nSent: Wed 11 Jun 2025 09:10\nSubject: RE: data-cleaning workshop\n\nThanks Tomás! I have booked the 16:30 ferry back, so I may leave a little early. I'll bring the spare projector.\n\nFrom: Tomás Ferreira <tomas.ferreira@example.org>\nSent: Tue 10 Jun 2025 17:30\nSubject: RE: data-cleaning workshop\n\nChange of plan: the workshop moves to Thursday next week, starting at a quarter past one in the afternoon, in the Lisbon Room on level 2. It will run for two hours.\n\nFrom: Tomás Ferreira <tomas.ferreira@example.org>\nSent: Fri 6 Jun 2025 10:00\nSubject: data-cleaning workshop\n\nHi team, the data-cleaning workshop I'm running will be on Wednesday 11 June at 10:30am in the Harbour Annex, ground floor. Plan for three hours.",
+      "starter_files": {
+        "answer.json": "{\"date\":\"2025-06-12\",\"start\":\"13:15\",\"duration_minutes\":120,\"venue\":\"Lisbon Room\",\"host\":\"Tomás Ferreira\"}"
+      },
+      "tests": [
+        {
+          "field": "date",
+          "match": "exact"
+        },
+        {
+          "field": "start",
+          "match": "exact"
+        },
+        {
+          "field": "duration_minutes",
+          "match": "exact"
+        },
+        {
+          "field": "venue",
+          "match": "text"
+        },
+        {
+          "field": "host",
+          "match": "text"
+        }
+      ],
+      "expected_json": {
+        "date": "2025-06-19",
+        "start": "13:15",
+        "duration_minutes": 90,
+        "venue": "Harbour Annex",
+        "host": "Tomás Ferreira"
+      },
+      "reference_solution": "{\"date\":\"2025-06-19\",\"start\":\"13:15\",\"duration_minutes\":90,\"venue\":\"Harbour Annex\",\"host\":\"Tomás Ferreira\"}"
+    },
+    {
+      "id": 9,
+      "type": "extraction",
+      "input": "Read the invoice below and return only a JSON object with exactly these keys:\n- invoice_number: the invoice number as written\n- supplier: the supplier's company name only, without the address\n- vat_percent: the VAT rate as a number of percent (for example 7 for 7 %)\n- amount_due: the amount still to be paid, in euros, as a number (for example 1234.5)\n- due_date: the payment due date as YYYY-MM-DD\n\nRECHNUNG / INVOICE   Nr. 2025-0417\n\nLieferant / Supplier: Kessler & Vogt GmbH, Hafenstraße 12, 20457 Hamburg\nKunde / Customer: Brightline Studio B.V., Keizersgracht 210, Amsterdam\nRechnungsdatum / Invoice date: 28.02.2025\nZahlungsziel / Payment terms: 30 Tage netto (net 30 days from the invoice date)\n\nPos.  Beschreibung / Description     Menge   Einzelpreis     Betrag\n1     Workshop facilitation          2       1.150,00 €   2.300,00 €\n2     Travel (flat rate)             1         240,50 €     240,50 €\n\n                               Zwischensumme / Subtotal:   2.540,50 €\n                               USt. / VAT 19 %:              482,70 €\n                               Gesamtbetrag / Total:       3.023,20 €\nBereits bezahlt / Already paid (deposit of 12.01.2025):     -500,00 €\nOffener Betrag / Amount due:                               2.523,20 €",
+      "starter_files": {
+        "answer.json": "{\"invoice_number\":\"2025-0417\",\"supplier\":\"Kessler & Vogt GmbH\",\"vat_percent\":19,\"amount_due\":3023.2,\"due_date\":\"2025-03-28\"}"
+      },
+      "tests": [
+        {
+          "field": "invoice_number",
+          "match": "exact"
+        },
+        {
+          "field": "supplier",
+          "match": "text"
+        },
+        {
+          "field": "vat_percent",
+          "match": "exact"
+        },
+        {
+          "field": "amount_due",
+          "match": "exact"
+        },
+        {
+          "field": "due_date",
+          "match": "exact"
+        }
+      ],
+      "expected_json": {
+        "invoice_number": "2025-0417",
+        "supplier": "Kessler & Vogt GmbH",
+        "vat_percent": 19,
+        "amount_due": 2523.2,
+        "due_date": "2025-03-30"
+      },
+      "reference_solution": "{\"invoice_number\":\"2025-0417\",\"supplier\":\"Kessler & Vogt GmbH\",\"vat_percent\":19,\"amount_due\":2523.2,\"due_date\":\"2025-03-30\"}"
     }
   ]
 }
