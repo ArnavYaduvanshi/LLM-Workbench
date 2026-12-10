@@ -35,6 +35,7 @@ export function createTracer({
   maxRetries = 4, // retries after the first try: waits 1s, 2s, 4s, 8s
   baseDelayMs = 1000,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = () => Date.now(), // the clock for every timestamp; tests can pass a fake one
   onError = (message) => console.warn(`[tracer] ${message}`),
 } = {}) {
   const queue = [];
@@ -121,18 +122,18 @@ export function createTracer({
     const id = crypto.randomUUID();
     enqueue('trace-create', {
       id, name, input: toText(input), metadata: toText(metadata), dataset_item_id: datasetItemId,
-      started_at: new Date().toISOString(),
+      started_at: new Date(now()).toISOString(),
     });
     return {
       id,
       end({ output, status = 'ok' } = {}) {
-        enqueue('trace-update', { id, output: toText(output), status, ended_at: new Date().toISOString() });
+        enqueue('trace-update', { id, output: toText(output), status, ended_at: new Date(now()).toISOString() });
       },
     };
   }
 
   // startedAt (ms since epoch) is optional, for recording something that already happened.
-  function startObservation({ traceId, parentId, type, name, input, model, startedAt = Date.now() } = {}) {
+  function startObservation({ traceId, parentId, type, name, input, model, startedAt = now() } = {}) {
     const id = crypto.randomUUID();
     enqueue('observation-create', {
       id, trace_id: traceId, parent_id: parentId, type, name,
@@ -141,7 +142,7 @@ export function createTracer({
     return {
       id,
       // latencyMs overrides the measured time, e.g. with the server's time for the successful attempt.
-      end({ output, status = 'ok', tokensIn, tokensOut, input, model, latencyMs, endedAt = Date.now() } = {}) {
+      end({ output, status = 'ok', tokensIn, tokensOut, input, model, latencyMs, endedAt = now() } = {}) {
         enqueue('observation-update', {
           id, output: toText(output), status, tokens_in: tokensIn, tokens_out: tokensOut,
           input: toText(input), model,
@@ -156,7 +157,7 @@ export function createTracer({
   // set({ output, tokensIn, tokensOut, input, model, latencyMs }) to record more than the return value.
   // If fn throws, the observation is marked as an error and fn's error is rethrown unchanged.
   async function observe(options, fn) {
-    const startedAt = Date.now();
+    const startedAt = now();
     const obs = startObservation({ ...options, startedAt });
     const extra = {};
     const ctx = { id: obs.id, startedAt, set: (fields) => Object.assign(extra, fields) };
@@ -180,7 +181,7 @@ export function createTracer({
 
   // Marks the token's experiment as done ('finished') or cut short ('stopped').
   function finishExperiment(status = 'finished') {
-    enqueue('experiment-finish', { status, finished_at: new Date().toISOString() });
+    enqueue('experiment-finish', { status, finished_at: new Date(now()).toISOString() });
   }
 
   // Stops the timer and sends what is left. Call it when a run ends.

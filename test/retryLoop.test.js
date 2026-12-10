@@ -138,9 +138,12 @@ test('the rate-limit wait between attempts is outside every observation', async 
   try {
     const api = createApi({ baseUrl: srv.baseUrl });
     const setup = (await api.listSetups()).find((s) => s.kind === 'retry_loop');
+    const clock = { t: Date.parse('2026-12-10T09:00:00Z'), now: () => clock.t, sleep: async (ms) => { clock.t += ms; } };
     const result = await runExperiment({
-      api, datasetId: 1, setup, repeats: 1, runCode: runInNodeSandbox, pacer: createPacer(400),
-      makeTracer: (opts) => createTracer({ ...opts, flushIntervalMs: 50, onError: () => {} }),
+      // One fake clock for the pacer and the tracer: sleeping moves it forward and nothing else
+      // does, so every wait and timestamp is exact and the test does not depend on machine speed.
+      api, datasetId: 1, setup, repeats: 1, runCode: runInNodeSandbox, pacer: createPacer(400, clock),
+      makeTracer: (opts) => createTracer({ ...opts, now: clock.now, flushIntervalMs: 50, onError: () => {} }),
     });
     const { traces } = (await srv.request('GET', `/api/experiments/${result.experimentId}`)).body;
     const trace = (await srv.request('GET', `/api/traces/${traces[0].id}`)).body;
@@ -148,15 +151,11 @@ test('the rate-limit wait between attempts is outside every observation', async 
       assert.ok(generation.latency_ms < 300, `${generation.name} latency includes the wait`);
     }
     // The experiment table splits the time: the one wait between attempts is wait time, not model time.
-    // The pacer spaces call starts 400 ms apart, so the wait is 400 ms minus attempt 1's own work.
     const [retried, ...firstTry] = traces;
-    const span = (o) => Date.parse(o.ended_at) - Date.parse(o.started_at);
-    const attempt1Work = span(trace.observations[0]) + span(trace.observations[0].children[0]);
-    assert.ok(Math.abs(retried.wait_ms + attempt1Work - 400) < 60, `wait_ms ${retried.wait_ms}, attempt 1 took ${attempt1Work} ms`);
+    assert.equal(retried.wait_ms, 400);
     assert.ok(retried.model_ms < 300, `model_ms ${retried.model_ms}`);
-    assert.ok(retried.test_ms >= 0);
     // An item that passed first time had no wait inside its trace (the wait is before it opens).
-    for (const t of firstTry) assert.ok(t.wait_ms < 100, `wait_ms ${t.wait_ms} on a first-try pass`);
+    assert.deepEqual(firstTry.map((t) => t.wait_ms), [0, 0]);
   } finally {
     await srv.close();
   }
