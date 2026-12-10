@@ -52,6 +52,9 @@ export function explainStop({ kind, status, message = '', now = Date.now() }) {
   if (kind === 'rate_limit') {
     return 'The model provider kept refusing calls after three one-minute waits, so its daily quota is probably used up. Try again later. The runs that finished are saved, and the experiment is marked stopped.';
   }
+  if (kind === 'not_configured') {
+    return 'This server has no model API key (GEMINI_API_KEY), so it cannot run experiments. The saved experiments can still be viewed and compared.';
+  }
   if (status === 429 && /experiments/.test(message)) {
     return `This server's daily limit on new experiments is reached. ${reset} The saved experiments can still be viewed and compared.`;
   }

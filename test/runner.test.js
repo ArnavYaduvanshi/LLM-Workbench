@@ -148,6 +148,19 @@ test('a rate limit that does not clear after 3 waits stops the run with kind rat
   }
 });
 
+test('a server without a model stops the run at the first call', async () => {
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: null });
+  try {
+    const result = await run(srv, { repeats: 1, sleep: async () => {} });
+    assert.equal(result.stopKind, 'not_configured');
+    const { body } = await srv.request('GET', `/api/experiments/${result.experimentId}`);
+    assert.equal(body.experiment.status, 'stopped');
+    assert.equal(body.traces.length, 1); // not one api_error per item
+  } finally {
+    await srv.close();
+  }
+});
+
 test('the daily cap stops at once: no rate-limit wait', async () => {
   const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llmDailyCap: 0, llm: scriptedLlm() });
   try {

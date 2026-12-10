@@ -29,7 +29,7 @@ function checkFollowups(followups) {
 
 export function llmHandler({ db, llm, dailyCap, now }) {
   return async (req, res) => {
-    if (!llm) return res.status(503).json({ error: 'model is not configured on this server' });
+    if (!llm) return res.status(503).json({ error: 'model is not configured on this server', kind: 'not_configured' });
 
     const body = req.body ?? {};
     if (Object.keys(body).some((k) => k !== 'item_id' && k !== 'followups')) {

@@ -130,6 +130,8 @@ test('a finished experiment cannot make more model calls', async () => {
 test('without a model configured, /api/llm answers 503', async () => {
   await withServer({ llm: null }, async (srv) => {
     const { token } = await newRun(srv);
-    assert.equal((await srv.request('POST', '/api/llm', { token, body: { item_id: 1 } })).status, 503);
+    const res = await srv.request('POST', '/api/llm', { token, body: { item_id: 1 } });
+    assert.equal(res.status, 503);
+    assert.equal(res.body.kind, 'not_configured'); // the runner stops on this kind
   });
 });

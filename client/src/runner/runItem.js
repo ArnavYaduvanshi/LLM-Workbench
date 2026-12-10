@@ -30,7 +30,7 @@ function recordAttempts(tracer, traceId, generation, attempts) {
 }
 
 // Errors that mean later calls would fail too, so the whole run should stop.
-const STOPS_RUN = ['cap', 'rate_limit'];
+const STOPS_RUN = ['cap', 'rate_limit', 'not_configured'];
 
 // callModel(itemId, followups) -> { text, tokens_in, tokens_out, model, prompt }
 // runCode(job) -> sandbox result
