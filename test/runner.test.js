@@ -16,7 +16,7 @@ const reference = (id) => dataset.items.find((i) => i.id === id).reference_solut
 const asFileBlocks = (files) => Object.entries(files).map(([p, s]) => `File: ${p}\n\`\`\`js\n${s}\`\`\``).join('\n\n');
 
 // Answers by item id: item 1 correct, item 2 unparseable, item 3 correct but fenced.
-function scriptedLlm({ failOnCall } = {}) {
+function scriptedLlm({ failOnCall, rateLimitCalls = [] } = {}) {
   let n = 0;
   return {
     model: 'fake-model',
@@ -24,10 +24,11 @@ function scriptedLlm({ failOnCall } = {}) {
       if (!beforeAttempt()) throw new LlmError('daily model call limit reached', { status: 429, kind: 'cap' });
       n++;
       if (n === failOnCall) throw new LlmError('model call failed: HTTP 500', { status: 502, kind: 'provider' });
+      if (rateLimitCalls.includes(n)) throw new LlmError('model rate limit reached (per-minute or per-day quota); try again later', { status: 429, kind: 'rate_limit' });
       const task = messages[0].text;
       let text;
       if (task.includes('circularRuns')) text = `Here you go.\n\n${asFileBlocks(reference(1))}`;
-      else if (task.includes('nextDeparture')) text = 'I would change the modulo.';
+      else if (task.includes('occurrences')) text = 'I would change addMonths.'; // item 2: no File: block
       else text = '```json\n' + reference(3) + '\n```';
       return { text, tokensIn: 100, tokensOut: 20, model: 'fake-model' };
     },
@@ -38,7 +39,7 @@ async function run(srv, options = {}) {
   const api = createApi({ baseUrl: srv.baseUrl });
   const setup = (await api.listSetups()).find((s) => s.kind === 'single_shot');
   return runExperiment({
-    api, datasetId: 1, setup, repeats: options.repeats ?? 2,
+    api, datasetId: 1, setup, repeats: options.repeats ?? 2, onProgress: options.onProgress, sleep: options.sleep,
     runCode: runInNodeSandbox,
     pacer: createPacer(0),
     makeTracer: (opts) => createTracer({ ...opts, flushIntervalMs: 50, onError: () => {} }),
@@ -108,6 +109,57 @@ test('hitting the daily model limit stops the run, scores the last item, and mar
 
 // Regression: the rate-limit wait used to run inside the trace and the generation
 // observation, so every latency after the first call included ~13 s of waiting.
+test('a rate-limited item waits outside any trace and runs again; the run finishes', async () => {
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm({ rateLimitCalls: [1, 2] }) });
+  try {
+    const sleeps = [];
+    const events = [];
+    const result = await run(srv, {
+      repeats: 1,
+      sleep: async (ms) => sleeps.push(ms),
+      onProgress: (e) => e.type === 'rate_limited' && events.push([e.item.id, e.retry, e.of]),
+    });
+    assert.equal(result.stoppedBecause, null);
+    assert.deepEqual(sleeps, [60_000, 60_000]);
+    assert.deepEqual(events, [[1, 1, 3], [1, 2, 3]]);
+    const { body } = await srv.request('GET', `/api/experiments/${result.experimentId}`);
+    assert.equal(body.experiment.status, 'finished');
+    // Item 1: two rate-limited runs (api_error, not counted), then the run that passed.
+    const item1 = body.traces.filter((t) => t.dataset_item_id === 1).map((t) => [t.score, t.category]);
+    assert.deepEqual(item1, [[0, 'api_error'], [0, 'api_error'], [1, null]]);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a rate limit that does not clear after 3 waits stops the run with kind rate_limit', async () => {
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm({ rateLimitCalls: [1, 2, 3, 4] }) });
+  try {
+    const sleeps = [];
+    const result = await run(srv, { repeats: 1, sleep: async (ms) => sleeps.push(ms) });
+    assert.equal(sleeps.length, 3);
+    assert.equal(result.stopKind, 'rate_limit');
+    assert.match(result.stoppedBecause, /rate limit/);
+    const { body } = await srv.request('GET', `/api/experiments/${result.experimentId}`);
+    assert.equal(body.experiment.status, 'stopped');
+    assert.equal(body.traces.length, 4); // item 1 tried 4 times, items 2 and 3 never started
+  } finally {
+    await srv.close();
+  }
+});
+
+test('the daily cap stops at once: no rate-limit wait', async () => {
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llmDailyCap: 0, llm: scriptedLlm() });
+  try {
+    const sleeps = [];
+    const result = await run(srv, { repeats: 1, sleep: async (ms) => sleeps.push(ms) });
+    assert.deepEqual(sleeps, []);
+    assert.equal(result.stopKind, 'cap');
+  } finally {
+    await srv.close();
+  }
+});
+
 test('rate-limit waits are not counted as model or trace latency', async () => {
   const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm() });
   try {

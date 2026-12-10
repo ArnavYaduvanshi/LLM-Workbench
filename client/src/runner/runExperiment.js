@@ -13,9 +13,16 @@ export const maxCallsPerRun = (setup) => (setup.kind === 'retry_loop' ? setup.co
 
 export const MAX_REPEATS = 3;
 
+// When the provider rate-limits a call for longer than the server will wait, the item run ends
+// as api_error (not counted). The runner then waits outside any trace and runs the same item and
+// repeat again as a new trace, up to RATE_LIMIT_RETRIES times, before it stops the experiment.
+export const RATE_LIMIT_WAIT_MS = 60_000;
+export const RATE_LIMIT_RETRIES = 3;
+
 export async function runExperiment({
   api, datasetId, setup, repeats = MAX_REPEATS, runCode, pacer, note,
   onProgress = () => {}, makeTracer = createTracer,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 }) {
   const strategy = STRATEGIES[setup.kind];
   if (!strategy) throw new Error(`setup kind "${setup.kind}" is not implemented yet`);
@@ -31,16 +38,24 @@ export async function runExperiment({
 
   const runs = [];
   let stoppedBecause = null;
+  let stopKind = null;
   let crashed = true; // stays true if the loop throws, so the experiment is marked as stopped
   try {
     outer: for (let repeat = 1; repeat <= repeats; repeat++) {
       for (const item of dataset.items) {
         onProgress({ type: 'start', item, repeat });
-        const outcome = await runItem({ tracer, item, setup, repeat, strategy, callModel, runCode, pace });
-        runs.push({ itemId: item.id, repeat, ...outcome });
+        let outcome;
+        for (let retry = 1; ; retry++) {
+          outcome = await runItem({ tracer, item, setup, repeat, strategy, callModel, runCode, pace });
+          runs.push({ itemId: item.id, repeat, ...outcome });
+          if (outcome.errorKind !== 'rate_limit' || retry > RATE_LIMIT_RETRIES) break;
+          onProgress({ type: 'rate_limited', item, repeat, retry, of: RATE_LIMIT_RETRIES, waitMs: RATE_LIMIT_WAIT_MS });
+          await sleep(RATE_LIMIT_WAIT_MS); // between traces, so the wait is in no observation
+        }
         onProgress({ type: 'done', item, repeat, outcome });
         if (outcome.stopRun) {
           stoppedBecause = outcome.error;
+          stopKind = outcome.errorKind;
           break outer;
         }
       }
@@ -50,5 +65,5 @@ export async function runExperiment({
     tracer.finishExperiment(stoppedBecause || crashed ? 'stopped' : 'finished');
     await tracer.shutdown();
   }
-  return { experimentId, runs, stoppedBecause, tracing: tracer.stats() };
+  return { experimentId, runs, stoppedBecause, stopKind, tracing: tracer.stats() };
 }

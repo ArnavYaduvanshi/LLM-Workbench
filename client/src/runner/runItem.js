@@ -99,7 +99,7 @@ export async function runItem({ tracer, item, setup, repeat, strategy, callModel
       trace.end({ output: `runner error: ${err?.message}`, status: 'error' });
       throw err;
     }
-    outcome = { passed: false, category: 'api_error', error: err.message, stopRun: STOPS_RUN.includes(err.kind) };
+    outcome = { passed: false, category: 'api_error', error: err.message, errorKind: err.kind, stopRun: STOPS_RUN.includes(err.kind) };
   }
 
   tracer.score({
