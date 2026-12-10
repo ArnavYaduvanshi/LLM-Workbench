@@ -188,7 +188,15 @@ export function listExperiments(db) {
     .all();
 }
 
+// A model turn is a generation that is not a provider attempt nested under another generation.
+const IS_STEP = `o.trace_id = t.id AND (o.type = 'evaluator' OR (o.type = 'generation'
+  AND NOT EXISTS (SELECT 1 FROM observations p WHERE p.id = o.parent_id AND p.type = 'generation')))`;
+const SPAN_MS = (start, end) => `(julianday(${end}) - julianday(${start})) * 86400000`;
+
 // The traces of one experiment, each with its pass score and token/observation totals.
+// Times (ms): model_ms is the model turns' latency (the successful provider call, timed by the
+// server); test_ms is the evaluators' time; wait_ms is the trace time not covered by any model
+// turn or test run, which is the rate-limit wait between attempts.
 export function getExperimentTraces(db, experimentId) {
   return db
     .prepare(
@@ -196,9 +204,11 @@ export function getExperimentTraces(db, experimentId) {
               sc.value AS score, sc.category,
               (SELECT COALESCE(SUM(tokens_in), 0)  FROM observations o WHERE o.trace_id = t.id) AS tokens_in,
               (SELECT COALESCE(SUM(tokens_out), 0) FROM observations o WHERE o.trace_id = t.id) AS tokens_out,
-              -- model turns: generations that are not provider attempts nested under another generation
-              (SELECT COUNT(*) FROM observations o WHERE o.trace_id = t.id AND o.type = 'generation'
-                 AND NOT EXISTS (SELECT 1 FROM observations p WHERE p.id = o.parent_id AND p.type = 'generation')) AS generations
+              (SELECT COUNT(*) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS generations,
+              (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS model_ms,
+              (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'evaluator') AS test_ms,
+              CASE WHEN t.ended_at IS NULL THEN NULL ELSE MAX(0, ROUND(${SPAN_MS('t.started_at', 't.ended_at')}
+                - (SELECT COALESCE(SUM(${SPAN_MS('o.started_at', 'o.ended_at')}), 0) FROM observations o WHERE ${IS_STEP}))) END AS wait_ms
        FROM traces t
        LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
        WHERE t.experiment_id = ?
