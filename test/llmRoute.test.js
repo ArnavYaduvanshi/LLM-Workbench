@@ -88,7 +88,7 @@ test('followups must alternate assistant/user, end with user, and stay within li
     const u = (text = 'x') => ({ role: 'user', text });
     assert.equal((await send([a(), u()])).status, 200);
     assert.equal(llm.calls.at(-1).messages.length, 3);
-    for (const bad of [[u()], [a()], [u(), a()], [a(), u(), a(), u(), a(), u(), a(), u()], [a(), u('x'.repeat(8 * 1024 + 1))], [a(), { role: 'user', text: 'x', extra: 1 }], 'nope']) {
+    for (const bad of [[u()], [a()], [u(), a()], [a(), u(), a(), u(), a(), u(), a(), u()], [a(), u('x'.repeat(20 * 1024 + 1))], [a(), { role: 'user', text: 'x', extra: 1 }], 'nope']) {
       assert.equal((await send(bad)).status, 400, JSON.stringify(bad).slice(0, 80));
     }
     assert.equal(llm.calls.length, 1);

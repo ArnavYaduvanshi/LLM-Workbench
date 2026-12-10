@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createApi, createPacer } from './runner/api.js';
-import { runExperiment, STRATEGIES, MAX_REPEATS } from './runner/runExperiment.js';
+import { runExperiment, STRATEGIES, MAX_REPEATS, maxCallsPerRun } from './runner/runExperiment.js';
 import { runInSandbox } from './sandbox/runInSandbox.js';
 
 // The free tier allows 5 model calls a minute; 13 s apart leaves a margin.
@@ -27,12 +27,14 @@ export default function RunPage() {
       .catch((err) => setState((s) => ({ ...s, error: `Could not load the setups and dataset: ${err.message}` })));
   }, []);
 
-  const calls = dataset ? dataset.items.length * repeats : 0;
+  const selected = setups?.find((s) => s.id === setupId);
+  const callsPerRun = selected ? maxCallsPerRun(selected) : 1;
+  const calls = dataset ? dataset.items.length * repeats * callsPerRun : 0;
 
   async function start() {
-    const setup = setups.find((s) => s.id === setupId);
+    const setup = selected;
     setLog([]);
-    setState({ running: true, experimentId: null, total: calls, done: 0, error: null, result: null });
+    setState({ running: true, experimentId: null, total: dataset.items.length * repeats, done: 0, error: null, result: null });
     const add = (line) => setLog((l) => [...l, line]);
     try {
       const result = await runExperiment({
@@ -48,7 +50,8 @@ export default function RunPage() {
           if (e.type === 'start') add(`item ${e.item.id}, repeat ${e.repeat}: running…`);
           if (e.type === 'done') {
             const o = e.outcome;
-            add(`item ${e.item.id}, repeat ${e.repeat}: ${o.passed ? 'PASS' : `fail (${o.category})`}${o.error ? ` ${o.error}` : ''}`);
+            const tries = o.attempts > 1 ? ` after ${o.attempts} attempts` : '';
+            add(`item ${e.item.id}, repeat ${e.repeat}: ${o.passed ? 'PASS' : `fail (${o.category})`}${tries}${o.error ? ` ${o.error}` : ''}`);
             setState((s) => ({ ...s, done: s.done + 1 }));
           }
         },
@@ -85,7 +88,7 @@ export default function RunPage() {
           </select>
         </label>{' '}
         <button onClick={start} disabled={state.running || !setupId}>
-          {state.running ? 'Running…' : `Run (${calls} model calls)`}
+          {state.running ? 'Running…' : `Run (${callsPerRun > 1 ? 'up to ' : ''}${calls} model calls)`}
         </button>
       </p>
 

@@ -3,9 +3,13 @@
 import { createTracer } from '../tracing/client.js';
 import { runItem } from './runItem.js';
 import { singleShot } from './setups/singleShot.js';
+import { retryLoop } from './setups/retryLoop.js';
 
 // Setups share one interface (Strategy). Adding a setup means adding an entry here.
-export const STRATEGIES = { [singleShot.kind]: singleShot };
+export const STRATEGIES = { [singleShot.kind]: singleShot, [retryLoop.kind]: retryLoop };
+
+// Most model calls one item run can make under a setup (for the call estimate on /run).
+export const maxCallsPerRun = (setup) => (setup.kind === 'retry_loop' ? setup.config?.max_attempts ?? 3 : 1);
 
 export const MAX_REPEATS = 3;
 

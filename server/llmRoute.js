@@ -7,7 +7,8 @@ import { formatInstructions, renderTask } from '../client/src/runner/answerForma
 import { LlmError } from './llm/gemini.js';
 
 export const MAX_FOLLOWUPS = 6;
-export const MAX_FOLLOWUP_CHARS = 8 * 1024;
+// A follow-up can be the model's own previous reply, so this matches the 20 KB text cap.
+export const MAX_FOLLOWUP_CHARS = 20 * 1024;
 
 // followups continue the conversation after the task: assistant, user, assistant, user...
 // They must start with an assistant turn and end with a user turn.

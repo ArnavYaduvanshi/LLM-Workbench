@@ -36,7 +36,7 @@ const STOPS_RUN = ['cap', 'rate_limit'];
 // runCode(job) -> sandbox result
 // pace() waits for the rate limit. It runs before the trace opens and between model turns,
 // never inside an observation, so rate-limit waits do not count as model latency.
-// Returns { passed, category, error?, observationId?, stopRun }.
+// Returns { passed, category, error?, observationId?, attempts?, stopRun }.
 export async function runItem({ tracer, item, setup, repeat, strategy, callModel, runCode, pace = async () => {} }) {
   await pace();
   const trace = tracer.startTrace({
@@ -52,11 +52,13 @@ export async function runItem({ tracer, item, setup, repeat, strategy, callModel
   let turn = 0;
   const ctx = {
     item,
+    setup,
     // One model turn, recorded as a generation observation with the exact prompt the server built.
+    // Returns the reply plus generationId, so grade() can nest its evaluator under it.
     generate: async (followups = []) => {
       if (turn > 0) await pace();
       return tracer.observe(
-        { traceId: trace.id, type: 'generation', name: `model turn ${++turn}`, input: { item_id: item.id, followups } },
+        { traceId: trace.id, type: 'generation', name: `attempt ${++turn}`, input: { item_id: item.id, followups } },
         async (obs) => {
           let reply;
           try {
@@ -72,16 +74,20 @@ export async function runItem({ tracer, item, setup, repeat, strategy, callModel
             input: reply.prompt, model: reply.model, tokensIn: reply.tokens_in, tokensOut: reply.tokens_out,
             output: reply.text, ...(success?.outcome === 'ok' ? { latencyMs: success.ms } : {}),
           });
-          return reply;
+          return { ...reply, generationId: obs.id };
         },
       );
     },
-    // Parse and test one reply in the sandbox, recorded as an evaluator observation.
-    grade: (replyText) =>
-      tracer.observe({ traceId: trace.id, type: 'evaluator', name: 'run tests', input: replyText }, async (obs) => {
-        const result = await gradeReply(item, replyText, runCode);
-        return { ...result, observationId: obs.id };
-      }),
+    // Parse and test one reply in the sandbox, recorded as an evaluator observation under the
+    // generation it grades, so each test run is visibly tied to the answer it checked.
+    grade: (reply) =>
+      tracer.observe(
+        { traceId: trace.id, parentId: reply.generationId, type: 'evaluator', name: 'run tests', input: reply.text },
+        async (obs) => {
+          const result = await gradeReply(item, reply.text, runCode);
+          return { ...result, observationId: obs.id };
+        },
+      ),
   };
 
   let outcome;

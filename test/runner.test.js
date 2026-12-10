@@ -64,13 +64,15 @@ test('setup A stores a score with the right category for every item and repeat',
       assert.equal(t.tokens_in, 100);
     }
 
-    // The trace tree: a generation with the exact prompt, then the evaluator, and the score.
+    // The trace tree: a generation with the exact prompt, its evaluator nested under it, and the score.
     const trace = (await srv.request('GET', `/api/traces/${byItem(1)[0].id}`)).body;
-    assert.deepEqual(trace.observations.map((o) => o.type), ['generation', 'evaluator']);
-    assert.equal(trace.observations[0].model, 'fake-model');
-    assert.match(trace.observations[0].input, /You are a careful assistant/);
+    assert.deepEqual(trace.observations.map((o) => [o.type, o.name]), [['generation', 'attempt 1']]);
+    const [generation] = trace.observations;
+    assert.equal(generation.model, 'fake-model');
+    assert.match(generation.input, /You are a careful assistant/);
+    assert.deepEqual(generation.children.map((o) => o.type), ['evaluator']);
     assert.equal(trace.scores.length, 1);
-    assert.equal(trace.scores[0].observation_id, trace.observations[1].id);
+    assert.equal(trace.scores[0].observation_id, generation.children[0].id);
   } finally {
     await srv.close();
   }
@@ -144,7 +146,7 @@ test('provider retries show as child attempts; tokens and model turns are not do
     const trace = (await srv.request('GET', `/api/traces/${first.id}`)).body;
     const generation = trace.observations.find((o) => o.type === 'generation');
     assert.equal(generation.latency_ms, 25000); // the successful attempt only
-    assert.deepEqual(generation.children.map((c) => [c.name, c.status, c.latency_ms, c.tokens_in]), [
+    assert.deepEqual(generation.children.filter((c) => c.type === 'generation').map((c) => [c.name, c.status, c.latency_ms, c.tokens_in]), [
       ['provider attempt 1: http_error (HTTP 503)', 'error', 40000, null],
       ['provider attempt 2: ok (HTTP 200)', 'ok', 25000, null],
     ]);

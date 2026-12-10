@@ -16,6 +16,15 @@
       "kind": "single_shot",
       "prompt_id": 1,
       "config": {}
+    },
+    {
+      "id": 2,
+      "name": "B: retry loop",
+      "kind": "retry_loop",
+      "prompt_id": 1,
+      "config": {
+        "max_attempts": 3
+      }
     }
   ]
 }
