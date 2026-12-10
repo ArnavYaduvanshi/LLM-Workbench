@@ -128,7 +128,7 @@ Vercel was not used, because serverless functions cannot share or keep a SQLite 
 
 ## Security notes
 
-- **Secrets** live only in environment variables, and `.env` is never committed. The git history was scanned for keys before the `v1` release.
+- **Secrets** live only in environment variables, and `.env` is never committed. The full git history was scanned for keys before the 1.0.0 release.
 - **The model key stays on the server.** `/api/llm` accepts only known items, builds the prompt itself, caps message size and enforces a daily call limit, so it cannot be used as a free chatbot.
 - **Ingest** needs a short-lived token tied to one experiment, and caps batch size and text length.
 - **Traces store prompts and model outputs,** and anyone with the demo link can read them. Do not put private data into a deployed instance.

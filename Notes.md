@@ -714,6 +714,7 @@ range  = center ± margin
 - **README short, design.md for details:** a first-time reader needs the result, the limits and how to run it; the decisions stay in design.md.
 - **One-time scan, not a script (your choice 1a):** it meets "no secrets in the history" without new code to maintain.
 - **MIT (2a):** others can reuse the code with credit.
+- **No git tag (your choice at push time):** the release is marked by version 1.0.0 in `package.json` instead.
 
 **Alternatives.**
 - **gitleaks:** more thorough pattern rules, but an extra tool outside npm.
