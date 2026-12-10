@@ -20,8 +20,13 @@ export default function ExperimentPage({ id }) {
   if (!data) return <p>Loading experiment…</p>;
 
   const { experiment, traces, summary } = data;
+  // A run that failed with an API error is a provider failure, not a model result: it is
+  // reported on its own and left out of the pass rate.
   const scored = traces.filter((t) => t.score !== null);
+  const apiErrors = scored.filter((t) => t.category === 'api_error').length;
+  const counted = scored.length - apiErrors;
   const passed = scored.filter((t) => t.score === 1).length;
+  const modelFailures = summary?.categories.filter((c) => c.category !== 'api_error') ?? [];
 
   return (
     <section>
@@ -34,8 +39,9 @@ export default function ExperimentPage({ id }) {
         {experiment.note && ` · ${experiment.note}`}
       </p>
       <p>
-        <strong>{passed} of {scored.length}</strong> scored runs passed
+        <strong>{passed} of {counted}</strong> counted runs passed
         {scored.length < traces.length && ` (${traces.length - scored.length} run(s) have no score yet)`}.
+        {apiErrors > 0 && ` ${apiErrors} run(s) failed with an API error and are not counted.`}
       </p>
       {summary && summary.by_type.length > 0 && (
         <p>
@@ -45,9 +51,8 @@ export default function ExperimentPage({ id }) {
           ))}
           <br />
           Failures:{' '}
-          {summary.categories.length === 0
-            ? 'none'
-            : summary.categories.map((c) => `${c.category} ${c.runs}`).join(' · ')}
+          {modelFailures.length === 0 ? 'none' : modelFailures.map((c) => `${c.category} ${c.runs}`).join(' · ')}
+          {apiErrors > 0 && ` · API errors (not counted): ${apiErrors}`}
         </p>
       )}
       <table>

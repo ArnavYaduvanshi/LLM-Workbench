@@ -172,29 +172,34 @@ export function finishExperiment(db, { id, status, finished_at }) {
 }
 
 // One row per experiment with its setup, pass count and the dashboard's headline numbers.
-// Averages are over scored runs. tokens_per_solved is all tokens spent divided by runs passed,
-// so it is what one success cost, failed runs included. Uses IS_STEP, defined below.
+// A run scored api_error is a provider failure, not a model result: it is counted in
+// api_error_count and left out of everything else. "Counted" runs are scored and not api_error.
+// Averages are over counted runs. tokens_per_solved is all tokens of counted runs divided by
+// runs passed, so it is what one success cost, failed runs included. Uses IS_STEP, defined below.
 export function listExperiments(db) {
   return db
     .prepare(
       `WITH run AS (
          SELECT t.id, t.experiment_id, sc.value AS score,
+                (sc.value IS NOT NULL AND COALESCE(sc.category, '') <> 'api_error') AS counted,
+                (sc.category = 'api_error') AS api_error,
                 (SELECT COALESCE(SUM(COALESCE(o.tokens_in, 0) + COALESCE(o.tokens_out, 0)), 0)
                    FROM observations o WHERE o.trace_id = t.id) AS tokens,
                 (SELECT COUNT(*) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS turns,
-                (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS model_ms
+                (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation' AND o.status = 'ok') AS model_ms
          FROM traces t
          LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
        )
        SELECT e.*, s.name AS setup_name, s.kind AS setup_kind, d.name AS dataset_name,
               COUNT(r.id) AS trace_count,
-              COUNT(r.score) AS scored_count,
+              COALESCE(SUM(r.counted), 0) AS scored_count,
+              COALESCE(SUM(r.api_error), 0) AS api_error_count,
               SUM(CASE WHEN r.score = 1 THEN 1 ELSE 0 END) AS passed_count,
-              AVG(CASE WHEN r.score IS NOT NULL THEN r.turns END) AS avg_turns,
-              AVG(CASE WHEN r.score IS NOT NULL THEN r.tokens END) AS tokens_per_run,
-              SUM(CASE WHEN r.score IS NOT NULL THEN r.tokens END) * 1.0
+              AVG(CASE WHEN r.counted THEN r.turns END) AS avg_turns,
+              AVG(CASE WHEN r.counted THEN r.tokens END) AS tokens_per_run,
+              SUM(CASE WHEN r.counted THEN r.tokens END) * 1.0
                 / NULLIF(SUM(CASE WHEN r.score = 1 THEN 1 ELSE 0 END), 0) AS tokens_per_solved,
-              AVG(CASE WHEN r.score IS NOT NULL THEN r.model_ms END) AS avg_model_ms
+              AVG(CASE WHEN r.counted THEN r.model_ms END) AS avg_model_ms
        FROM experiments e
        LEFT JOIN setups s ON s.id = e.setup_id
        LEFT JOIN datasets d ON d.id = e.dataset_id
@@ -204,7 +209,8 @@ export function listExperiments(db) {
     .all();
 }
 
-// Pass rate by task type, and how many failed runs fell in each category.
+// Pass rate by task type (api_error runs left out, as in listExperiments), and how many
+// failed runs fell in each category (api_error included, so it is still reported).
 export function getExperimentSummary(db, experimentId) {
   const byType = db
     .prepare(
@@ -212,7 +218,7 @@ export function getExperimentSummary(db, experimentId) {
        FROM traces t
        JOIN dataset_items i ON i.id = t.dataset_item_id
        JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
-       WHERE t.experiment_id = ?
+       WHERE t.experiment_id = ? AND COALESCE(sc.category, '') <> 'api_error'
        GROUP BY i.type ORDER BY MIN(i.id)`,
     )
     .all(experimentId);
@@ -233,7 +239,7 @@ const IS_STEP = `o.trace_id = t.id AND (o.type = 'evaluator' OR (o.type = 'gener
 const SPAN_MS = (start, end) => `(julianday(${end}) - julianday(${start})) * 86400000`;
 
 // The traces of one experiment, each with its pass score and token/observation totals.
-// Times (ms): model_ms is the model turns' latency (the successful provider call, timed by the
+// Times (ms): model_ms is the successful model turns' latency (the successful provider call, timed by the
 // server); test_ms is the evaluators' time; wait_ms is the trace time not covered by any model
 // turn or test run, which is the rate-limit wait between attempts.
 export function getExperimentTraces(db, experimentId) {
@@ -244,7 +250,7 @@ export function getExperimentTraces(db, experimentId) {
               (SELECT COALESCE(SUM(tokens_in), 0)  FROM observations o WHERE o.trace_id = t.id) AS tokens_in,
               (SELECT COALESCE(SUM(tokens_out), 0) FROM observations o WHERE o.trace_id = t.id) AS tokens_out,
               (SELECT COUNT(*) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS generations,
-              (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS model_ms,
+              (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation' AND o.status = 'ok') AS model_ms,
               (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'evaluator') AS test_ms,
               CASE WHEN t.ended_at IS NULL THEN NULL ELSE MAX(0, ROUND(${SPAN_MS('t.started_at', 't.ended_at')}
                 - (SELECT COALESCE(SUM(${SPAN_MS('o.started_at', 'o.ended_at')}), 0) FROM observations o WHERE ${IS_STEP}))) END AS wait_ms
