@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { passRate, WILSON_NOTE } from './format.js';
+import { passRate, promptLabel, WILSON_NOTE } from './format.js';
 
 // Two experiments side by side: headline numbers, the summary in plain words, and every item
 // with each run linked to its trace. The choice lives in the URL (/compare?a=1&b=2), so a
@@ -46,7 +46,7 @@ export default function ComparePage() {
   const chooser = (side) => (
     <select value={pick[side]} onChange={(e) => setPick((p) => ({ ...p, [side]: e.target.value }))}>
       {experiments.map((e) => (
-        <option key={e.id} value={e.id}>#{e.id} {e.setup_name} · {e.model}</option>
+        <option key={e.id} value={e.id}>#{e.id} {e.setup_name} · prompt v{e.prompt_version} · {e.model}</option>
       ))}
     </select>
   );
@@ -64,6 +64,14 @@ export default function ComparePage() {
   );
 }
 
+// What differs besides the setup, for example "prompts and models", or '' if nothing does.
+function differences(a, b) {
+  const parts = [];
+  if (a.prompt_name !== b.prompt_name || a.prompt_version !== b.prompt_version) parts.push('prompts');
+  if (a.model !== b.model) parts.push('models');
+  return parts.join(' and ');
+}
+
 const seconds = (ms) => (ms === null || ms === undefined ? '' : `${(ms / 1000).toFixed(1)} s`);
 const round = (x) => (x === null || x === undefined ? '' : Math.round(x));
 
@@ -71,6 +79,7 @@ function Comparison({ data }) {
   const { a, b } = data;
   const rows = [
     ['Setup', a.setup_name, b.setup_name],
+    ['Prompt', promptLabel(a.prompt_name, a.prompt_version, a.prompt_label), promptLabel(b.prompt_name, b.prompt_version, b.prompt_label)],
     ['Model', a.model, b.model],
     ['Pass rate (95% range)', passRate(a.passed_count ?? 0, a.scored_count), passRate(b.passed_count ?? 0, b.scored_count)],
     ['API errors (not counted)', a.api_error_count, b.api_error_count],
@@ -91,7 +100,7 @@ function Comparison({ data }) {
           ))}
         </tbody>
       </table>
-      {a.model !== b.model && <p className="meta">The two experiments used different models.</p>}
+      {differences(a, b) && <p className="meta">The two experiments used different {differences(a, b)}.</p>}
 
       <p><strong>{data.summary}</strong></p>
 

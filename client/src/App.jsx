@@ -4,7 +4,7 @@ import SandboxPage from './SandboxPage.jsx';
 import RunPage from './RunPage.jsx';
 import ExperimentPage from './ExperimentPage.jsx';
 import ComparePage from './ComparePage.jsx';
-import { passRate, WILSON_NOTE } from './format.js';
+import { passRate, WILSON_NOTE, promptLabel } from './format.js';
 
 // No router library: a few fixed paths, matched by hand.
 function pageFor(pathname) {
@@ -62,7 +62,7 @@ function Home() {
         <table>
           <thead>
             <tr>
-              <th>#</th><th>Setup</th><th>Dataset</th><th>Model</th><th>Status</th>
+              <th>#</th><th>Setup</th><th>Prompt</th><th>Dataset</th><th>Model</th><th>Status</th>
               <th title={`Passed runs out of counted runs, with a 95% range. ${WILSON_NOTE} Runs that failed with an API error are not model results: they are shown separately and not counted here or in the averages.`}>Pass rate (95% range)</th>
               <th title="Average model turns per run (setup B can use up to 3)">Turns / run</th>
               <th title="Average tokens (in + out) per counted run">Tokens / run</th>
@@ -76,6 +76,7 @@ function Home() {
               <tr key={e.id}>
                 <td><a href={`/experiments/${e.id}`}>#{e.id}</a></td>
                 <td>{e.setup_name}</td>
+                <td>{promptLabel(e.prompt_name, e.prompt_version, e.prompt_label)}</td>
                 <td>{e.dataset_name}</td>
                 <td>{e.model}</td>
                 <td>{e.status}</td>

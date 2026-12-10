@@ -88,8 +88,25 @@ test('setups seed is well formed and its import is idempotent', () => {
   importSetups(srv.db);
   assert.deepEqual(listSetups(srv.db), before);
   assert.equal(before[0].kind, 'single_shot');
-  assert.deepEqual(before.map((s) => [s.kind, s.prompt_id]), [['single_shot', 1], ['retry_loop', 1]]);
+  assert.deepEqual(before.map((s) => [s.kind, s.prompt_id]), [['single_shot', 1], ['retry_loop', 1], ['single_shot', 2]]);
   assert.equal(before[1].config.max_attempts, 3);
+});
+
+test('prompt versions are listed, and each experiment shows the prompt it ran with', async () => {
+  const { prompts } = (await srv.request('GET', '/api/prompts')).body;
+  assert.deepEqual(prompts.map((p) => [p.id, p.name, p.version, p.label]), [[1, 'default', 1, 'baseline'], [2, 'default', 2, 'self-check']]);
+  // v2 is v1 plus the self-check sentence and nothing else, so a comparison isolates that one change.
+  assert.ok(prompts[1].template.startsWith(prompts[0].template + '\n'));
+  assert.match(prompts[1].template.slice(prompts[0].template.length), /^\nBefore you answer, go through the task's rules one by one/);
+
+  const v2 = (await srv.request('POST', '/api/experiments', { body: { dataset_id: 1, setup_id: 3 } })).body;
+  const v1 = await newRun();
+  const rows = (await srv.request('GET', '/api/experiments')).body.experiments;
+  const row = (id) => rows.find((e) => e.id === id);
+  assert.deepEqual([row(v1.id).prompt_version, row(v2.id).prompt_version], [1, 2]);
+  assert.equal(row(v2.id).prompt_label, 'self-check');
+  const page = (await srv.request('GET', `/api/experiments/${v2.id}`)).body;
+  assert.deepEqual([page.prompt.version, page.prompt.template], [2, prompts[1].template]);
 });
 
 test('a retry_loop setup must set max_attempts from 1 to 4', () => {

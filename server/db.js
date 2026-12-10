@@ -191,6 +191,7 @@ export function listExperiments(db) {
          LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
        )
        SELECT e.*, s.name AS setup_name, s.kind AS setup_kind, d.name AS dataset_name,
+              p.name AS prompt_name, p.version AS prompt_version, p.label AS prompt_label,
               COUNT(r.id) AS trace_count,
               COALESCE(SUM(r.counted), 0) AS scored_count,
               COALESCE(SUM(r.api_error), 0) AS api_error_count,
@@ -202,6 +203,7 @@ export function listExperiments(db) {
               AVG(CASE WHEN r.counted THEN r.model_ms END) AS avg_model_ms
        FROM experiments e
        LEFT JOIN setups s ON s.id = e.setup_id
+       LEFT JOIN prompts p ON p.id = s.prompt_id
        LEFT JOIN datasets d ON d.id = e.dataset_id
        LEFT JOIN run r ON r.experiment_id = e.id
        GROUP BY e.id ORDER BY e.id DESC`,
@@ -341,6 +343,23 @@ export function upsertSetup(db, s) {
      ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind,
        prompt_id = excluded.prompt_id, config_json = excluded.config_json`,
   ).run({ id: s.id, name: s.name, kind: s.kind, prompt_id: s.prompt_id, config_json: JSON.stringify(s.config ?? {}) });
+}
+
+// Every prompt version, oldest first. Versions are never edited once used: a change is a new
+// version with a new id, and a setup that uses it.
+export function listPrompts(db) {
+  return db.prepare('SELECT id, name, version, label, template, created_at FROM prompts ORDER BY id').all();
+}
+
+// The prompt an experiment ran with, through its setup (undefined if it has no setup).
+export function getExperimentPrompt(db, experimentId) {
+  return db
+    .prepare(
+      `SELECT p.id, p.name, p.version, p.label, p.template
+       FROM experiments e JOIN setups s ON s.id = e.setup_id JOIN prompts p ON p.id = s.prompt_id
+       WHERE e.id = ?`,
+    )
+    .get(experimentId);
 }
 
 export function listSetups(db) {
