@@ -680,3 +680,55 @@ range  = center ± margin
 5. Open any failing run from an experiment: the trace starts with "← Experiment #N" and the failure.
 6. `/about`: the limitations and next steps.
 7. Narrow the window: the nav wraps and the tables scroll sideways.
+
+---
+
+## Step 10: README and release hardening
+
+**What.**
+- `README.md`, written for someone opening the repo for the first time:
+  - what it is: a learning miniature inspired by Langfuse;
+  - the live demo link;
+  - the results and their limits (threats to validity);
+  - how it works, with an architecture sketch;
+  - quick start, scripts and running an experiment;
+  - deploying to Render;
+  - the API;
+  - security notes, including that traces store prompts and outputs;
+  - project layout.
+- `LICENSE`: MIT (your choice). `package.json`: version 1.0.0 and `"license": "MIT"`.
+- `.env.example` lists the optional `PORT` and `DB_PATH` too.
+- Two release flaws found by the fresh-clone check and fixed (see Bugs).
+
+**How the release was checked.**
+1. **Secret scan (your choice: a one-time scan).** Every file version reachable from any ref (48 commits, 228 distinct versions) was compared with the real `GEMINI_API_KEY` and `INGEST_SECRET` from `.env`, and searched for API-key and private-key patterns. The real values were compared inside the script, never printed. Result: no secrets, and `.env` was never committed.
+2. **Dependencies:** `npm audit` found 0 vulnerabilities.
+3. **Fresh clone,** following only the README:
+   - `git clone`, `npm ci`, `cp .env.example .env`;
+   - set `INGEST_SECRET`, leave the key empty;
+   - `npm test` (all pass), `npm run build`, `npm start`.
+   - The seed loaded (#1–#3), every page rendered with no browser errors, and `/api/llm` answered 503 "model is not configured".
+4. **Live site:** https://llm-workbench.onrender.com/ serves the new seed and `/about`.
+
+**Why.**
+- **README short, design.md for details:** a first-time reader needs the result, the limits and how to run it; the decisions stay in design.md.
+- **One-time scan, not a script (your choice 1a):** it meets "no secrets in the history" without new code to maintain.
+- **MIT (2a):** others can reuse the code with credit.
+
+**Alternatives.**
+- **gitleaks:** more thorough pattern rules, but an extra tool outside npm.
+- **A `check-secrets` npm script:** repeatable, but more code for a one-person project.
+
+**Bugs found by the fresh-clone check.**
+- **An unedited `.env.example` ran with a public secret.**
+  - Cause: the placeholder `INGEST_SECRET` was 33 characters, so it passed the "at least 32" check. A server started from an unedited copy would sign ingest tokens with a secret anyone can read in the repo. The placeholder `GEMINI_API_KEY` also made the server think it had a key.
+  - Fix: both are empty in `.env.example`. The server now refuses to start until `INGEST_SECRET` is set, and treats the key as absent.
+  - Guard: `test/config.test.js` requires both to be empty. It fails on the old file.
+- **A server without a key wasted a whole run.**
+  - Cause: `/api/llm` answered 503 with no error kind, so the runner treated it as a one-off provider failure and went on through all 36 runs at the 13 s pace, about 8 minutes of API errors.
+  - Fix: the route returns kind `not_configured`, the runner stops on it, and `/run` says the server has no model key.
+  - Guard: a runner test (one trace, then stopped) that fails on the old code, and the route test checks the kind.
+
+**How to check.**
+1. Clone the repo into a new folder and follow the README's "Run it locally" section exactly. Without editing `.env` the server refuses to start; with `INGEST_SECRET` set, everything works and the seeded results show.
+2. On that server, press Run on `/run`: it stops at once and explains that the server has no model key.
