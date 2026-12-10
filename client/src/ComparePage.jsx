@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { passRate, promptLabel, WILSON_NOTE } from './format.js';
+import { promptLabel } from './format.js';
+import { StatTiles } from './Stats.jsx';
+import { TypeSwitch, SystemPrompt } from './PromptView.jsx';
 import Loading from './Loading.jsx';
 
 // Two experiments side by side: headline numbers, the summary in plain words, and every item
@@ -13,6 +15,7 @@ export default function ComparePage() {
   });
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [prompts, setPrompts] = useState([]);
 
   // Load the experiment list; without a choice in the URL, compare the two latest.
   useEffect(() => {
@@ -24,6 +27,10 @@ export default function ComparePage() {
         setPick((p) => (p.a && p.b ? p : { a: String(runs[1]?.id ?? ''), b: String(runs[0]?.id ?? '') }));
       })
       .catch(() => setExperiments([]));
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/prompts').then((res) => res.json()).then((body) => setPrompts(body.prompts ?? [])).catch(() => {});
   }, []);
 
   // Fetch the comparison whenever the choice changes, and keep it in the URL.
@@ -60,7 +67,7 @@ export default function ComparePage() {
       </p>
       {error && <p className="error">Cannot compare: {error}</p>}
       {!error && !data && <Loading what="comparison" />}
-      {data && <Comparison data={data} />}
+      {data && <Comparison data={data} prompts={prompts} />}
     </section>
   );
 }
@@ -76,14 +83,14 @@ function differences(a, b) {
 const seconds = (ms) => (ms === null || ms === undefined ? '' : `${(ms / 1000).toFixed(1)} s`);
 const round = (x) => (x === null || x === undefined ? '' : Math.round(x));
 
-function Comparison({ data }) {
+function Comparison({ data, prompts }) {
   const { a, b } = data;
+  const promptA = prompts.find((p) => p.id === a.prompt_id);
+  const promptB = prompts.find((p) => p.id === b.prompt_id);
   const rows = [
     ['Setup', a.setup_name, b.setup_name],
     ['Prompt', promptLabel(a.prompt_name, a.prompt_version, a.prompt_label), promptLabel(b.prompt_name, b.prompt_version, b.prompt_label)],
     ['Model', a.model, b.model],
-    ['Pass rate (95% range)', passRate(a.passed_count ?? 0, a.scored_count), passRate(b.passed_count ?? 0, b.scored_count)],
-    ['API errors (not counted)', a.api_error_count, b.api_error_count],
     ['Turns / run', a.avg_turns?.toFixed(1) ?? '', b.avg_turns?.toFixed(1) ?? ''],
     ['Tokens / run', round(a.tokens_per_run), round(b.tokens_per_run)],
     ['Tokens / solved', round(a.tokens_per_solved), round(b.tokens_per_solved)],
@@ -91,19 +98,29 @@ function Comparison({ data }) {
   ];
   return (
     <>
+      <div className="side-by-side">
+        {[['A', a], ['B', b]].map(([side, e]) => (
+          <div key={side}>
+            <h3><a href={`/experiments/${e.id}`}>{side}: #{e.id}</a> <span className="meta">{e.setup_name}</span></h3>
+            <StatTiles passed={e.passed_count ?? 0} counted={e.scored_count} total={e.trace_count} apiErrors={e.api_error_count} />
+          </div>
+        ))}
+      </div>
       <table>
         <thead>
           <tr><th></th><th><a href={`/experiments/${a.id}`}>A: #{a.id}</a></th><th><a href={`/experiments/${b.id}`}>B: #{b.id}</a></th></tr>
         </thead>
         <tbody>
           {rows.map(([label, x, y]) => (
-            <tr key={label}><th title={label.startsWith('Pass rate') ? WILSON_NOTE : undefined}>{label}</th><td>{x}</td><td>{y}</td></tr>
+            <tr key={label}><th>{label}</th><td>{x}</td><td>{y}</td></tr>
           ))}
         </tbody>
       </table>
       {differences(a, b) && <p className="meta">The two experiments used different {differences(a, b)}.</p>}
 
       <p><strong>{data.summary}</strong></p>
+
+      {promptA && promptB && promptA.id !== promptB.id && <PromptDiff a={promptA} b={promptB} />}
 
       <table>
         <thead>
@@ -127,6 +144,23 @@ function Comparison({ data }) {
         An item is fixed or broken when its pass fraction over counted runs went up or down.
       </p>
     </>
+  );
+}
+
+// The two system prompts side by side, for one task type at a time: lines only in B are
+// marked as added, lines only in A as removed.
+function PromptDiff({ a, b }) {
+  const [type, setType] = useState('code_writing');
+  return (
+    <section className="panel">
+      <h3>The prompts differ</h3>
+      <TypeSwitch value={type} onChange={setType} />
+      <div className="side-by-side">
+        <SystemPrompt prompt={a} type={type} other={b} kind="removed" />
+        <SystemPrompt prompt={b} type={type} other={a} kind="added" />
+      </div>
+      <p className="meta">The exact system prompts each experiment sent for this task type. Lines only in B are green, lines only in A are red.</p>
+    </section>
   );
 }
 

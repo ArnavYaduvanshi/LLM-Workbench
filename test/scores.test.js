@@ -104,6 +104,7 @@ test('prompt versions are listed, and each experiment shows the prompt it ran wi
   const rows = (await srv.request('GET', '/api/experiments')).body.experiments;
   const row = (id) => rows.find((e) => e.id === id);
   assert.deepEqual([row(v1.id).prompt_version, row(v2.id).prompt_version], [1, 2]);
+  assert.deepEqual([row(v1.id).prompt_id, row(v2.id).prompt_id], [1, 2]); // the compare page finds the template by id
   assert.equal(row(v2.id).prompt_label, 'self-check');
   const page = (await srv.request('GET', `/api/experiments/${v2.id}`)).body;
   assert.deepEqual([page.prompt.version, page.prompt.template], [2, prompts[1].template]);

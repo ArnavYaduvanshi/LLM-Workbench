@@ -3,7 +3,7 @@
 // (the setup's prompt template + output-format rules) and the first user message
 // (the item's task), so the proxy cannot be used as a general chatbot.
 import { getExperimentRow, getSetupWithPrompt, getDatasetItem, incrementDailyCounter } from './db.js';
-import { formatInstructions, renderTask } from '../client/src/runner/answerFormat.js';
+import { buildSystemPrompt, renderTask } from '../client/src/runner/answerFormat.js';
 import { LlmError } from './llm/gemini.js';
 
 export const MAX_FOLLOWUPS = 6;
@@ -49,7 +49,7 @@ export function llmHandler({ db, llm, dailyCap, now }) {
       return res.status(400).json({ error: "item is not in this experiment's dataset" });
     }
 
-    const system = `${setup.template}\n\n${formatInstructions(item.type)}`;
+    const system = buildSystemPrompt(setup.template, item.type);
     const messages = [{ role: 'user', text: renderTask(item) }, ...followups];
     // Counted before every call to the provider, retries included, so this matches its daily quota.
     const beforeAttempt = () => incrementDailyCounter(db, 'llm', new Date(now()).toISOString().slice(0, 10), dailyCap);

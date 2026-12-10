@@ -17,6 +17,13 @@ export function formatInstructions(type) {
   return 'Answer format: reply with only the JSON object, with no other text.';
 }
 
+// The exact system prompt for an item type: the prompt version's template, then the format
+// rules. The server sends this, and the experiment and compare pages show it, so the pages
+// always show what the model was given.
+export function buildSystemPrompt(template, type) {
+  return `${template}\n\n${formatInstructions(type)}`;
+}
+
 // The first user message: the task, plus the starter files for code items.
 export function renderTask(item) {
   if (!CODE_TYPES.includes(item.type)) return item.input;

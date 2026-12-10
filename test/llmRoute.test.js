@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from './helpers.js';
-import { formatInstructions } from '../client/src/runner/answerFormat.js';
+import { formatInstructions, buildSystemPrompt } from '../client/src/runner/answerFormat.js';
+import { markChangedLines } from '../client/src/format.js';
 
 // A fake model client with the same shape as the Gemini adapter.
 function fakeLlm({ fail } = {}) {
@@ -57,6 +58,35 @@ test('a setup with prompt v2 sends the v2 template, then the same format rules',
     assert.equal((await srv.request('POST', '/api/llm', { token, body: { item_id: 1 } })).status, 200);
     const { prompts } = (await srv.request('GET', '/api/prompts')).body;
     assert.equal(llm.calls[0].system, `${prompts[1].template}\n\n${formatInstructions('code_writing')}`);
+  });
+});
+
+test('the prompt the pages show is exactly what the server sends, for each version and task type', async () => {
+  const llm = fakeLlm();
+  await withServer({ llm }, async (srv) => {
+    const { prompts } = (await srv.request('GET', '/api/prompts')).body;
+    const { setups } = (await srv.request('GET', '/api/setups')).body;
+    const items = { code_writing: 1, bug_fixing: 2, extraction: 3 };
+    for (const setup of setups) {
+      const { token } = (await srv.request('POST', '/api/experiments', { body: { dataset_id: 1, setup_id: setup.id } })).body;
+      const template = prompts.find((p) => p.id === setup.prompt_id).template;
+      for (const [type, itemId] of Object.entries(items)) {
+        assert.equal((await srv.request('POST', '/api/llm', { token, body: { item_id: itemId } })).status, 200);
+        assert.equal(llm.calls.at(-1).system, buildSystemPrompt(template, type), `setup ${setup.id}, ${type}`);
+      }
+    }
+    assert.equal(llm.calls.length, setups.length * 3);
+  });
+});
+
+test('the prompt diff marks only the self-check sentence as new in v2', async () => {
+  await withServer({}, async (srv) => {
+    const [v1, v2] = (await srv.request('GET', '/api/prompts')).body.prompts;
+    for (const type of ['code_writing', 'extraction']) {
+      const added = markChangedLines(buildSystemPrompt(v2.template, type), buildSystemPrompt(v1.template, type)).filter((l) => l.changed);
+      assert.deepEqual(added.map((l) => l.text), [v2.template.split('\n').at(-1)]);
+      assert.deepEqual(markChangedLines(buildSystemPrompt(v1.template, type), buildSystemPrompt(v2.template, type)).filter((l) => l.changed), []);
+    }
   });
 });
 
