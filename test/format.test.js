@@ -1,7 +1,7 @@
 // The Wilson interval shown next to every pass rate.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wilson, passRate } from '../client/src/format.js';
+import { wilson, passRate, modelBadge } from '../client/src/format.js';
 
 const close = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 0.0005, `${label}: ${actual} vs ${expected}`);
 
@@ -39,4 +39,14 @@ test('passRate shows the rate with its range, or a dash with no runs', () => {
   assert.equal(passRate(25, 27), '25 / 27 (93%, 77–98%)');
   assert.equal(passRate(26, 26), '26 / 26 (100%, 87–100%)');
   assert.equal(passRate(0, 0), '–');
+});
+
+test('the model badge says which model new runs use and where the results came from', () => {
+  const runs = (...models) => models.map((model) => ({ model }));
+  assert.deepEqual(modelBadge('m1', runs('m1', 'm1')), { model: 'm1', note: 'New runs use this model, and all results below come from it.' });
+  assert.deepEqual(modelBadge('m2', runs('m1', 'm1')), { model: 'm2', note: 'New runs use this model; the results below come from m1.' });
+  assert.deepEqual(modelBadge('m1', runs('m1', 'm2')), { model: 'm1', note: 'New runs use this model; the results below come from m1, m2.' });
+  assert.deepEqual(modelBadge('m1', []), { model: 'm1', note: 'New runs use this model.' });
+  assert.deepEqual(modelBadge(null, runs('m1')), { model: 'm1', note: 'Model calls are disabled on this server (no API key); the results below come from m1.' });
+  assert.deepEqual(modelBadge(null, []), { model: 'none', note: 'Model calls are disabled on this server (no API key).' });
 });

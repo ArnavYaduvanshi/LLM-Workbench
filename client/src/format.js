@@ -40,6 +40,24 @@ export function markChangedLines(text, other) {
   return text.split('\n').map((line) => ({ text: line, changed: !otherLines.has(line) }));
 }
 
+// The model badge on the home page: the model new runs use (from the server) and how it
+// relates to the models the listed results came from. Returns { model, note }.
+export function modelBadge(serverModel, experiments) {
+  const resultModels = [...new Set(experiments.map((e) => e.model).filter(Boolean))];
+  const from = resultModels.join(', ');
+  if (!serverModel) {
+    return {
+      model: from || 'none',
+      note: `Model calls are disabled on this server (no API key)${from ? `; the results below come from ${from}` : ''}.`,
+    };
+  }
+  if (resultModels.length === 0) return { model: serverModel, note: 'New runs use this model.' };
+  if (resultModels.length === 1 && resultModels[0] === serverModel) {
+    return { model: serverModel, note: 'New runs use this model, and all results below come from it.' };
+  }
+  return { model: serverModel, note: `New runs use this model; the results below come from ${from}.` };
+}
+
 // A prompt version as shown on the pages, for example "default v2 (self-check)".
 export function promptLabel(name, version, label) {
   if (!name) return '';

@@ -165,3 +165,12 @@ test('without a model configured, /api/llm answers 503', async () => {
     assert.equal(res.body.kind, 'not_configured'); // the runner stops on this kind
   });
 });
+
+test('/api/health names the model new runs use (never the key), or null without one', async () => {
+  await withServer({ llm: fakeLlm() }, async (srv) => {
+    assert.deepEqual((await srv.request('GET', '/api/health')).body, { ok: true, model: 'fake-model' });
+  });
+  await withServer({ llm: null }, async (srv) => {
+    assert.deepEqual((await srv.request('GET', '/api/health')).body, { ok: true, model: null });
+  });
+});

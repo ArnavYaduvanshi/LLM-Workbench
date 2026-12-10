@@ -7,7 +7,7 @@ import ComparePage from './ComparePage.jsx';
 import AboutPage from './AboutPage.jsx';
 import Loading from './Loading.jsx';
 import { pickKeyComparisons } from './keyResults.js';
-import { passRate, WILSON_NOTE, promptLabel } from './format.js';
+import { passRate, WILSON_NOTE, promptLabel, modelBadge } from './format.js';
 
 // No router library: a few fixed paths, matched by hand.
 function pageFor(pathname) {
@@ -59,11 +59,15 @@ export default function App() {
 function Home() {
   const [health, setHealth] = useState('checking...');
   const [experiments, setExperiments] = useState(null);
+  const [serverModel, setServerModel] = useState(undefined); // undefined until /api/health answers
 
   useEffect(() => {
     fetch('/api/health')
       .then((res) => res.json())
-      .then((data) => setHealth(data.ok ? 'API and database OK' : 'API up, database not OK'))
+      .then((data) => {
+        setHealth(data.ok ? 'API and database OK' : 'API up, database not OK');
+        setServerModel(data.model ?? null);
+      })
       .catch(() => setHealth('API unreachable'));
     fetch('/api/experiments')
       .then((res) => res.json())
@@ -80,6 +84,7 @@ function Home() {
         data-extraction tasks; the code it writes is tested in a sandbox in your browser, and every step is recorded
         as a trace you can open. Experiments can be compared item by item.
       </p>
+      {experiments !== null && serverModel !== undefined && <ModelBadge {...modelBadge(serverModel, runs)} />}
       {experiments !== null && <KeyResults experiments={runs} />}
       <h2>Experiments</h2>
       {experiments === null ? (
@@ -124,6 +129,14 @@ function Home() {
       )}
       <p className="meta">Status: {health}</p>
     </>
+  );
+}
+
+function ModelBadge({ model, note }) {
+  return (
+    <p className="model-badge">
+      <span className="model-label">Model</span> <strong>{model}</strong> <span className="meta">· {note}</span>
+    </p>
   );
 }
 
