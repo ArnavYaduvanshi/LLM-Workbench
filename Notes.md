@@ -480,3 +480,71 @@ range  = center ± margin
 **Open suggestion, for the dataset step:**
 - **B's `max_attempts`:** attempt 3 was never used in the seeded run (all 4 fixes came on attempt 2). It only costs a call when attempt 2 also fails. Keep 3 for the difficulty check on the harder items, then set it to 2 for the final seed if attempt 3 still never helps.
 - **Repeats:** keep 3. Two would widen the ranges and leave each item's pass fraction only 0, ½ or 1.
+
+---
+
+## Step 9 (Tier 2), part 2: Dataset hardening
+
+**What.**
+- `datasets/v1.json` now has 12 items, 4 of each type. Items 2, 3, 5 and 9 were replaced and items 10, 11 and 12 added; items 1, 4, 6, 7 and 8 stay, with more test cases.
+- New and replaced items:
+  - **2, scheduler (bug fixing, 4 files, 4 bugs):** month-end overflow in `addMonths`, a function that changes its input, monthly dates that drift, Saturday moved +1 day instead of +2.
+  - **3, purchase-order email thread (extraction):** order lines amended later in the thread, a total to work out, a delivery date.
+  - **5, `parseCsv` (code writing):** `;` separator, quoted fields, `""`, `\r\n` only, errors that start with "bad quote".
+  - **9, shift roster (extraction):** swaps, a partial cover, a cancelled swap; shifts and hours per person.
+  - **10, `evaluate` (code writing):** `^` groups from the right, `-2^2` is −4, a syntax error wins over division by zero.
+  - **11, paginated feed (bug fixing, 3 files):** no id tie-break, a cursor split on every `|`, an array sorted in place, `next` not null when the last page is exactly full.
+  - **12, flight itinerary (extraction):** local times across time zones and overnight; minutes per flight and in total.
+- Every code item has a table test: 40 to 50 extra cases for code writing, 25 to 30 for bug fixing.
+- New `test/mutants.test.js`: 32 plausible wrong solutions must each fail.
+
+**How.**
+- **Writing the items.** A scratch generator wrote the items into `datasets/v1.json`. It ran the reference solution on random inputs and stored the expected results as a table test inside the item. The committed file is the whole truth; nothing is generated when tests run.
+- **The mutants test.** Each mutant is one row: an item id, a file, and either a find/replace on the reference or "use the starter file". For bug-fixing items, putting back one starter file brings back one planted bug, so each bug is checked on its own. For files with two bugs (cache, pages), a find/replace brings back one at a time.
+  - The find text must occur exactly once, so a typo can't turn a mutant into the reference.
+  - The mutant must not be a `syntax_error`, so it fails for the right reason.
+- **The difficulty check.** A and B, 1 repeat each, about 36–38 model calls, on a separate database (`data/difficulty-run.db`).
+
+**Results of the difficulty check (raw, 1 repeat).**
+- A: 7 / 12 (58%, 32–81%).
+- B: 8 / 11 counted runs (73%, 43–90%), plus 1 API error (HTTP 503 on item 5).
+- Most failures are real model mistakes:
+  - item 1 started at the wrong run;
+  - item 2 had an infinite loop (timeout), then imports it had broken (`addMonths is not defined`);
+  - item 4 did not join later words to a cut word;
+  - item 9 had wrong hours;
+  - item 10 got `-2^2` wrong, then rewrote its own parser and broke it.
+- Attempt 3 mattered: items 4 and 9 passed only on attempt 3, and item 11 passed on attempt 2.
+- Item 10 passed in A and failed in B. With 1 repeat that is chance, not B being worse.
+
+**Why.**
+- **Edit in place (your choice).** One dataset, no versions to explain. It is safe only because the old seed is replaced before release.
+- **Replace the 4 easiest items and add 3 (your choice).** The old items ran at 93% (A) and 100% (B), so B had nothing to improve.
+- **No difficulty target (your choice).** The check was used only to find flaws in the items, never to make an item harder or easier because the model passed or failed it. The results are raw.
+- **Keep 3 attempts (your choice, now backed by data).** The earlier suggestion was to drop to 2 if attempt 3 never helped. In the check it did help twice.
+- **Table tests stored in the item:** a reader sees exactly what is checked, and a test run can't differ from what was validated.
+- **Mutants:** the existing validation only showed that the starter fails. It didn't show that each specific mistake is caught.
+
+**Alternatives.**
+- **A `v2` dataset next to `v1`.** It keeps history, but the compare page would need two datasets explained, and old experiments still couldn't be compared with new ones.
+- **Generating the table tests at test time from a seed.** Smaller file, but the item would no longer show what it checks.
+- **Mutation testing with a tool (for example Stryker).** Thorough, but it adds a dependency, and its random mutants are less meaningful than the mistakes a model actually makes.
+
+**Bugs.**
+- **Item 12's prompt was ambiguous (an item flaw found by the difficulty check).**
+  - Cause: the prompt said to work out each flight's minutes "from the local times and the UTC offsets", but for `total_minutes` it only said "the time from the first departure to the last arrival". The model subtracted local clock times (1150) instead of the real elapsed time (1450), a fair reading of the words.
+  - Fix: `total_minutes` is now "the real time that passes … (layover included) … also worked out from the local times and the UTC offsets".
+  - Guard: the rule "every rule a test depends on is stated in the prompt" was already in place; it was checked by hand and missed this case. Each failure in the check was read against the prompt, and this was the only flaw.
+- **Five tests broke when the items changed** (feedback, `/api/llm`, the retry loop, an extraction checker test).
+  - Cause: they used scripted answers for the old items 2 and 3 (timetable, room booking). `seedItems: [1, 2, 3]` pins the item ids, not their content, and editing in place changed the content behind those ids.
+  - Fix: the scripted answers now use the new items 2 and 3, and the checker test uses item 8. CLAUDE.md now says to update them if items 1 to 3 change.
+- **The generator is not safe to run twice.** It edits the file it is given, so a second run duplicated a prompt line, a test and item 10. Caught by the diff size; reverted, and the item 12 sentence was patched directly.
+
+**Limits.**
+- Old experiments on items 2, 3, 5 and 9 would show their traces next to the new prompts; this is why the old seed must be replaced before pushing.
+- The items were checked against one model, so pass rates from another model are not comparable.
+- 12 items is still a small dataset: the comparison shows the method more than it proves a difference.
+
+**How to check.**
+1. `npm test`: every item validates, and all 32 mutants fail.
+2. Open `test/mutants.test.js` and change one mutant's replacement so it matches the reference. That test then fails with "the tests pass on this mutant".
