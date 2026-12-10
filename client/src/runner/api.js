@@ -5,7 +5,7 @@ export class ApiError extends Error {
   constructor(message, { status, kind, attempts = [] } = {}) {
     super(message);
     this.status = status;
-    this.kind = kind; // from /api/llm: 'cap' | 'rate_limit' | 'provider' | 'timeout' | 'bad_reply'
+    this.kind = kind; // from /api/llm: 'cap' | 'rate_limit' | 'provider' | 'timeout' | 'bad_reply' | 'not_configured'
     this.attempts = attempts; // from /api/llm: one entry per call to the provider
   }
 }

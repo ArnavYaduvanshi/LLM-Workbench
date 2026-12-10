@@ -40,6 +40,7 @@ test('a stopped run is explained by which limit was hit and when it resets', () 
   assert.match(explainStop({ kind: 'rate_limit', now }), /three one-minute waits.*daily quota.*saved/);
   const experiments = explainStop({ status: 429, message: 'daily experiments limit reached (20 per day); it resets at 00:00 UTC', now });
   assert.match(experiments, /limit on new experiments.*in about 2 h 30 min/);
+  assert.match(explainStop({ kind: 'not_configured' }), /no model API key.*saved experiments/);
   assert.equal(explainStop({ status: 502, kind: 'provider', message: 'model call failed: HTTP 503' }), 'model call failed: HTTP 503');
 });
 
