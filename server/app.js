@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ping, createExperiment, getTrace, getObservations, getScores, listDatasets, getDataset,
-  datasetExists, setupExists, listSetups, listExperiments, getExperimentRow, getExperimentTraces,
+  datasetExists, setupExists, listSetups, listExperiments, getExperimentRow, getExperimentTraces, getExperimentSummary,
 } from './db.js';
 import { llmHandler } from './llmRoute.js';
 import { buildSandboxScript, SANDBOX_CSP } from './sandboxScript.js';
@@ -79,7 +79,7 @@ export function createApp({
   app.get('/api/experiments/:id', (req, res) => {
     const experiment = getExperimentRow(db, parseId(req.params.id));
     if (!experiment) return res.status(404).json({ error: 'experiment not found' });
-    res.json({ experiment, traces: getExperimentTraces(db, experiment.id) });
+    res.json({ experiment, traces: getExperimentTraces(db, experiment.id), summary: getExperimentSummary(db, experiment.id) });
   });
 
   // The same token as ingest: model calls are tied to a capped, server-created experiment.

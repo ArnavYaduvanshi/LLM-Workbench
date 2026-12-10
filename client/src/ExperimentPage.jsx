@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { passRate } from './format.js';
 
 // One experiment: a row per item run with its score, tokens and time, linking to the trace.
 export default function ExperimentPage({ id }) {
@@ -18,7 +19,7 @@ export default function ExperimentPage({ id }) {
   if (error) return <p className="error">Could not load experiment: {error}</p>;
   if (!data) return <p>Loading experiment…</p>;
 
-  const { experiment, traces } = data;
+  const { experiment, traces, summary } = data;
   const scored = traces.filter((t) => t.score !== null);
   const passed = scored.filter((t) => t.score === 1).length;
 
@@ -36,6 +37,19 @@ export default function ExperimentPage({ id }) {
         <strong>{passed} of {scored.length}</strong> scored runs passed
         {scored.length < traces.length && ` (${traces.length - scored.length} run(s) have no score yet)`}.
       </p>
+      {summary && summary.by_type.length > 0 && (
+        <p>
+          By task type:{' '}
+          {summary.by_type.map((t, i) => (
+            <span key={t.type}>{i > 0 && ' · '}{t.type} {passRate(t.passed, t.runs)}</span>
+          ))}
+          <br />
+          Failures:{' '}
+          {summary.categories.length === 0
+            ? 'none'
+            : summary.categories.map((c) => `${c.category} ${c.runs}`).join(' · ')}
+        </p>
+      )}
       <table>
         <thead>
           <tr><th>Item</th><th>Repeat</th><th>Result</th><th>Model turns</th><th>Tokens in / out</th>

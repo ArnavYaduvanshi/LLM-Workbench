@@ -3,6 +3,7 @@ import { openDb } from './db.js';
 import { createApp } from './app.js';
 import { importDatasets } from './datasets.js';
 import { importSetups } from './setups.js';
+import { importSeed } from './seed.js';
 import { createGeminiClient } from './llm/gemini.js';
 
 function fail(message) {
@@ -34,6 +35,9 @@ if (!llm) console.warn('GEMINI_API_KEY is not set: model calls are disabled.');
 const db = openDb();
 importDatasets(db); // both imports are idempotent: safe on every start
 importSetups(db);
+// Saved experiments, only into a database that has none (for example a fresh Render disk).
+const seeded = importSeed(db);
+if (seeded > 0) console.log(`Imported ${seeded} saved experiment(s) from seed/experiments.json`);
 const app = createApp({ db, ingestSecret, experimentsDailyCap, llm, llmDailyCap });
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => console.log(`LLM Workbench listening on port ${port}`));
