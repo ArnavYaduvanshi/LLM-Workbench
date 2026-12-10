@@ -46,7 +46,7 @@ async function run(srv, options = {}) {
 }
 
 test('setup A stores a score with the right category for every item and repeat', async () => {
-  const srv = await startServer({ seed: true, llm: scriptedLlm() });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm() });
   try {
     const result = await run(srv);
     assert.equal(result.stoppedBecause, null);
@@ -79,7 +79,7 @@ test('setup A stores a score with the right category for every item and repeat',
 });
 
 test('a failed model call is scored api_error and the run goes on', async () => {
-  const srv = await startServer({ seed: true, llm: scriptedLlm({ failOnCall: 2 }) });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm({ failOnCall: 2 }) });
   try {
     const result = await run(srv, { repeats: 1 });
     assert.equal(result.stoppedBecause, null);
@@ -92,7 +92,7 @@ test('a failed model call is scored api_error and the run goes on', async () => 
 });
 
 test('hitting the daily model limit stops the run, scores the last item, and marks the experiment stopped', async () => {
-  const srv = await startServer({ seed: true, llm: scriptedLlm(), llmDailyCap: 2 });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm(), llmDailyCap: 2 });
   try {
     const result = await run(srv, { repeats: 3 });
     assert.match(result.stoppedBecause, /daily model call limit/);
@@ -109,7 +109,7 @@ test('hitting the daily model limit stops the run, scores the last item, and mar
 // Regression: the rate-limit wait used to run inside the trace and the generation
 // observation, so every latency after the first call included ~13 s of waiting.
 test('rate-limit waits are not counted as model or trace latency', async () => {
-  const srv = await startServer({ seed: true, llm: scriptedLlm() });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: scriptedLlm() });
   try {
     const api = createApi({ baseUrl: srv.baseUrl });
     const setup = (await api.listSetups()).find((s) => s.kind === 'single_shot');
@@ -136,7 +136,7 @@ test('provider retries show as child attempts; tokens and model turns are not do
   ];
   const base = scriptedLlm();
   const llm = { model: 'fake-model', complete: async (args) => ({ ...(await base.complete(args)), attempts }) };
-  const srv = await startServer({ seed: true, llm });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm });
   try {
     const result = await run(srv, { repeats: 1 });
     const { body } = await srv.request('GET', `/api/experiments/${result.experimentId}`);
@@ -164,7 +164,7 @@ test('a timed-out call is scored api_error and its attempt is in the trace', asy
       throw new Err('model call failed: timed out after 180000 ms', { status: 504, kind: 'timeout', attempts: [{ outcome: 'timeout', at_ms: 0, ms: 180000 }] });
     },
   };
-  const srv = await startServer({ seed: true, llm });
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm });
   try {
     const result = await run(srv, { repeats: 1 });
     assert.equal(result.stoppedBecause, null); // a timeout is not a reason to stop the whole run
