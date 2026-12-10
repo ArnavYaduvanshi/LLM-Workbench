@@ -619,3 +619,64 @@ range  = center ± margin
 4. `/experiments/3`: open "Prompt default v2 (self-check)" to see the template.
 5. `/compare?a=1&b=3`: the Prompt row, the "different prompts" note and "fixed 1 item and broke 1 item".
 6. `/compare?a=1&b=2`: "fixed 5 items and broke 0 items … p = 0.06".
+
+---
+
+## Step 9 (Tier 2), part 4: UI touches
+
+**What.**
+- **Nav bar on every page:** Experiments · Run · Compare · Limitations & future · Sandbox checks. The current section is underlined.
+- **Run page:**
+  - before a run: the expected time ("about 8–11 min" for A, "about 8–32 min" for B) and a "keep this tab open" note;
+  - during a run: elapsed time and time left;
+  - rate-limit waits shown as they happen ("waiting 45 s before trying again (1 of 3)");
+  - a stopped run explained in plain words.
+- **Rate limits:** a rate-limited item run no longer stops the whole run. The runner waits 60 s and runs the item again, up to 3 times. The daily cap still stops at once.
+- **Home page:**
+  - a short intro;
+  - a "Key results" box: "Does a retry loop help?" (A vs B) and "Does the self-check prompt help?" (A vs A2), each with its plain-words result and a link to `/compare`;
+  - a hint while loading that the free server can take a minute to wake up.
+- **Trace page:** "← Experiment #N" at the top, and the result ("Failed: timeout · killed after 2000 ms") before the details.
+- **Layout:** a wider page, numbers right-aligned, tables that scroll sideways on a phone.
+- **`/about`:** a short version of `future.md`. `future.md` itself now has the measured run times.
+
+**How.**
+- `client/src/runner/runTime.js` holds:
+  - `estimateRunMs()`: runs × calls per run × (interval + 1 to 5 s);
+  - `remainingMs()`: runs left × the average time per finished run;
+  - `formatDuration()`, `formatRange()`;
+  - `explainStop()`.
+- **The rate-limit retry is in `runExperiment`, not in `runItem`.** The rate-limited trace closes as `api_error` first. Then the wait happens between traces, and a new trace runs the same item and repeat. The wait is never inside an observation, so it never counts as latency.
+- `client/src/keyResults.js` picks, for each key comparison, the newest *finished* experiment of each setup on one dataset.
+- `Loading.jsx` adds the cold-start hint after 3 s. It is used by every page.
+
+**Why.**
+- **Wait and retry, not stop (your choice B a).** A per-minute limit clears by itself; stopping threw away a long run.
+- **A range, not one number (A a).** For B the time depends on how many items need retries. The live "time left" narrows it as the run goes.
+- **Key results picked by setup.** Setup ids never change meaning (prompts and setups are never edited once used), so the links survive a new seed. Experiment ids would not.
+- **A short page, not the raw `future.md`.** Visitors need the limits in one screen; developers have the full file.
+
+**Alternatives.**
+- **Retry the model call inside the generation.** Simpler, but the wait would sit inside the observation and count as model latency, which breaks a rule we set in step 5.
+- **Render `future.md` as Markdown in the page.** One source of truth, but it needs a Markdown library (a new dependency), and the developer version is too long for visitors.
+- **A fixed estimate ("about 10 minutes").** Wrong for B by up to three times.
+
+**Bugs and checks.**
+- **The estimate was checked against the measured seed runs:** A 577 s and A2 565 s fall inside 8–11 min, and B 857 s inside 8–32 min. It is a test.
+- **A stale scripted answer in `test/runner.test.js`.** It still matched the old item 2 (`nextDeparture`) and only passed by accident, because the fallback answer was also unreadable. It now matches the new item 2.
+
+**Tests added.**
+- `test/runner.test.js`:
+  - a rate-limited item waits twice (60 s each) and then passes, with the run finished;
+  - a rate limit that never clears stops after 3 waits, with the experiment `stopped`;
+  - the daily cap stops with no wait.
+- `test/runTime.test.js`: the estimates against the seed runs, time left, duration formats, the stop explanations (including the time until 00:00 UTC), and the key-comparison picker (newest finished run, same dataset, missing sides left out).
+
+**How to check.**
+1. `npm test`.
+2. `npm run build`, then start the server on a fresh database.
+3. Home: the nav, the intro, and "Key results" with two sentences.
+4. `/run`: switching to B changes the expected time to "about 8–32 min".
+5. Open any failing run from an experiment: the trace starts with "← Experiment #N" and the failure.
+6. `/about`: the limitations and next steps.
+7. Narrow the window: the nav wraps and the tables scroll sideways.
