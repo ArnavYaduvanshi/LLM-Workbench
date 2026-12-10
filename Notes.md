@@ -424,3 +424,59 @@ Done when two experiments are shown side by side.
 3. Swap the dropdowns: the URL changes and the sentence says #1 "broke 1 item".
 4. Open `/compare?a=1&b=1`: it shows "pick two different experiments".
 5. Click a ✗ under #4 in the A column to open that failing trace.
+
+---
+
+## Step 9 (Tier 2), part 1: Wilson intervals
+
+**Scope change first.**
+- Tier 2 is limited to two pieces: Wilson intervals and seeded prompt versions. Setup C (the tool agent) is set aside; the schema already allows it, so it can come back without a migration.
+- The order of the remaining work changed, because new seeded runs must all use the final dataset: Wilson intervals → dataset hardening → prompt versions with a new seed → UI touches → step 10 (README and release hardening).
+- Work stays on `main` as the final version, and `v1` gets tagged at the end.
+
+**What.** Every pass rate now shows a 95% range: `25 / 27 (93%, 77–98%)`. It appears on the home page, on the experiment page (overall and by task type), and in both columns of `/compare`. Tooltips explain it.
+
+**How.**
+- `wilson(passed, n)` in `client/src/format.js` gives the interval.
+- `passRate()` formats the rate and its range, so all three pages got the range from one change.
+- `WILSON_NOTE` is the shared tooltip text.
+
+**How the Wilson interval works.** With pass rate p over n runs and z = 1.96 (95%):
+
+```
+center = (p + z²/2n) / (1 + z²/n)
+margin = z · √( p(1−p)/n + z²/4n² ) / (1 + z²/n)
+range  = center ± margin
+```
+
+- It pulls the center a little toward 50%, by more when n is small. That is why 26/26 gives 87–100% instead of a useless "100% ± 0".
+- The simple "p ± 1.96·√(p(1−p)/n)" interval collapses to zero width at 0% and 100% and can go below 0 or above 1. Wilson does neither.
+
+**Why.**
+- **Standard Wilson over runs (your choice):** it's what the design asks for, and it's well known.
+- **One formatting function:** the range can't be shown in one place and forgotten in another.
+
+**Alternatives.**
+- **An interval over items** (9 per experiment). More honest about the small dataset, but not a standard Wilson interval, because items have fractions, not pass/fail.
+- **The normal ("Wald") interval.** Wrong at 0% and 100%, which is exactly where our results are.
+- **A cluster-aware or bootstrap interval.** Correct for repeats, but much harder to explain.
+
+**Limit.** The interval treats every run as independent. The 3 repeats of one item aren't, so the true range is wider. This is stated in the tooltips and in `design.md`.
+
+**Bugs.**
+- **Tiny floating-point error at the edges.**
+  - Cause: for 0 passes, the low bound came out as `7e-18` instead of exactly 0, from rounding in `center − margin`. The page would still show 0%, but the number was wrong.
+  - Fix: set the exact bounds at the edges (0 at no passes, 1 at all passed).
+  - Guard: the edge test that caught it checks every k/n up to n = 40.
+
+**Tests added** (`test/format.test.js`):
+- hand-computed intervals (21/30 → 52.1–83.3%, the example in `design.md`; 25/27 → 76.6–97.9%; 5/10 symmetric);
+- the edges (0/27, 26/26, 1/1, 0/0);
+- every k/n up to 40 stays inside 0..1 and contains k/n;
+- the formatted string.
+
+**Seen on the seed.** A has 77–98% and B has 87–100%. The ranges overlap, which agrees with the sign test (p = 1): no evidence of a difference.
+
+**Open suggestion, for the dataset step:**
+- **B's `max_attempts`:** attempt 3 was never used in the seeded run (all 4 fixes came on attempt 2). It only costs a call when attempt 2 also fails. Keep 3 for the difficulty check on the harder items, then set it to 2 for the final seed if attempt 3 still never helps.
+- **Repeats:** keep 3. Two would widen the ranges and leave each item's pass fraction only 0, ½ or 1.
