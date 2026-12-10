@@ -45,9 +45,9 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - `observations.parent_id` must point to an observation that already exists in the same trace (checked at ingest), which makes cycles impossible.
 - `experiments.dataset_id` and `setup_id` have no foreign keys until the datasets and setups tables exist.
 - `daily_counters(day, name, count)` backs the daily-cap middleware (`server/middleware/dailyCap.js`). Days are UTC.
-- `datasets` and `dataset_items` follow the design columns. Item ids are integers that are fixed in `datasets/v1.json`. `reference_solution` holds a file map for code items, or the answer text for extraction. For extraction, `starter_files["answer.json"]` is a plausible wrong answer that the checker must reject, and `tests` holds one rule `{ field, match }` per expected key. A `text` rule compares strings ignoring case, surrounding whitespace and repeated whitespace. An `exact` rule must match exactly; use it for dates, times and other formats the prompt states, and for numbers. If the whole answer is one Markdown code fence, the fence is removed before JSON parsing; prose around the JSON is still `bad_format`.
+- `datasets` and `dataset_items` follow the design columns. Item ids are integers that are fixed in `datasets/v1.json`. `reference_solution` holds a file map for code items, or the answer text for extraction. For extraction, `starter_files["answer.json"]` is a plausible wrong answer that the checker must reject, and `tests` holds one rule `{ field, match }` per expected key. Strings are compared in Unicode NFC form (accents stay required). A `text` rule compares strings ignoring case, surrounding whitespace and repeated whitespace. An `exact` rule must match exactly; use it for dates, times and other formats the prompt states, and for numbers. If the whole answer is one Markdown code fence, the fence is removed before JSON parsing; prose around the JSON is still `bad_format`.
 - `prompts` and `setups` follow the design columns and come from `seed/setups.json` (imported by `server/setups.js`, which upserts by id on every start). A prompt template holds the task framing only.
-- `scores` has an extra `category` column (one of the failure categories, or NULL on a pass). The runner records one `pass` score (value 1 or 0, `source = "code"`) per item run, linked to its evaluator observation. When the experiment seed export and import are built in step 7, they must carry `category`.
+- `scores` has an extra `category` column (one of the failure categories, or NULL on a pass). The runner records one `pass` score (value 1 or 0, `source = "code"`) per item run, linked to its evaluator observation. The experiment seed export and import carry `category`.
 - The dataset import (`server/datasets.js`) upserts by id on every start, so the committed file is the source of truth. It never runs code. `npm test` validates every item (the starter must fail, the reference must pass).
 
 ## Ingest protocol
@@ -97,6 +97,10 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 ## Data and evals
 
 - Datasets, setups, prompt versions and saved experiments with their traces are committed as a seed JSON and imported on startup when the database is empty. The import must be idempotent.
+- Saved experiments live in `seed/experiments.json`, written by `npm run export-seed -- --db <path> <ids>` (`server/seed.js`). The server imports it only when the experiments table is empty; rows keep their ids and existing ids are skipped. The seeded runs were made in `data/seed-run.db` (gitignored).
+- Every rule an item's tests depend on must be stated in its prompt. For bug-fixing items, each planted bug must be caught by a test on its own.
+- Runs scored `api_error` are provider failures, not model results: report them separately and leave them out of pass rates, averages, by-type numbers and comparisons. Model time counts only successful calls (generations with status `ok`).
+- Runner tests start the server with `seedItems: [1, 2, 3]`, so their scripted answers do not change when the dataset grows. Timing tests use a fake clock: `createPacer(ms, { now, sleep })` and `createTracer({ now })`.
 - Failure categories: `syntax_error`, `runtime_error`, `wrong_output`, `timeout`, `bad_format`, `step_limit`, `api_error`.
 - Report pass rate with a Wilson interval. Compare experiments item by item with a regression diff and a paired test (McNemar). Describe results in plain words and state limits.
 

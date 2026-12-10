@@ -261,3 +261,94 @@ Each step has the same parts:
    - item 2 showed "PASS after 2 attempts";
    - item 3 showed "fail (wrong_output) after 3 attempts";
    - item 2's trace showed `attempt 1 → run tests` and `attempt 2 → run tests`.
+
+---
+
+## Step 7: Harder items, full run of A and B, seed export, dashboard
+
+**What.** The dataset grew from 3 to 9 items. Both setups ran on all of them with 3 repeats on the real model. The two runs were saved as a committed seed that a fresh database loads on startup. The home and experiment pages now show the headline numbers. Done when the seed is committed and the dashboard shows its data on an empty database.
+
+**How.**
+
+1. **Six new items** (`datasets/v1.json`, ids 4–9, two per type), unusual variants with traps:
+   - #4 `wrapText`: a cut word must start a new line; later words may join its last piece.
+   - #5 `compareVersions`: house rules (`v` prefix, missing parts = 0, pre-release order, case-insensitive text parts, build info ignored).
+   - #6 a 3-file shopping cart with three interacting bugs: floored cents, discount order, changing the caller's data.
+   - #7 an LRU cache with expiry, four bugs. Time comes from an injected `now()`, so the tests never use the real clock.
+   - #8 an email thread where the workshop moves twice ("Thursday next week" from a Tuesday, "a quarter past one in the afternoon").
+   - #9 a German/English invoice (`2.523,20 €`, "net 30" from 28.02, amount after a deposit).
+2. **Checking the items beyond "the starter fails".**
+   - For #6 and #7, each bug was put back into the reference on its own, and each one alone makes a test fail.
+   - Weekday and date arithmetic were checked with code.
+   - At your request, every test was mapped to the prompt sentence that states its rule. Six sentences were added or reworded (#1, #2, #4, #5, #6, #9).
+3. **Checker:** strings compared in NFC form, so a decomposed "á" matches, but accents stay required.
+4. **Difficulty check.** One setup A run with 1 repeat (9 calls): 8 of 9 passed, and #1 failed with `wrong_output`. You chose to run anyway rather than harden more items.
+5. **The full run** was done locally in headless Edge on `/run`, against `data/seed-run.db`: A, then B, 3 repeats each. It used about 64 provider calls, under the temporary `DAILY_CAP=350`.
+6. **Seed.**
+   - `npm run export-seed -- --db data/seed-run.db 1 2` writes `seed/experiments.json` (531 KB). The SQL is in `server/db.js` (`exportExperimentRows`, `insertSeedRow`, with fixed column lists in `SEED_COLUMNS`) and the rules are in `server/seed.js`.
+   - `server/index.js` calls `importSeed(db)` on startup. It imports only when the experiments table is empty, keeps ids, and skips ids that already exist.
+   - Before committing, the seed was checked to contain neither the API key nor the ingest secret.
+7. **Dashboard.**
+   - `listExperiments` adds pass rate, turns per run, tokens per run, tokens per solved run and model time per run.
+   - `getExperimentSummary` gives pass rate by task type and failure counts by category, returned as `summary` from `GET /api/experiments/:id`.
+   - `client/src/format.js` holds `passRate`, shared by both pages.
+
+**Results** (`gemini-3.5-flash-lite`):
+
+| | Pass rate | Turns / run | Tokens / run | Tokens / solved | Model time / run |
+|---|---|---|---|---|---|
+| A: single shot | 25/27 (93%) | 1.0 | 1017 | 1099 | 1.7 s |
+| B: retry loop | 26/26 (100%) + 1 API error | 1.2 | 1346 | 1346 | 2.3 s |
+
+- A failed only #4, twice (`wrong_output`).
+- B failed attempt 1 four times (#1 twice: once `syntax_error` and once the "start at index 0" mistake; #4 twice). Each was fixed by one retry after the feedback named the failing tests.
+- One B run (#6, repeat 2) got HTTP 503 on all 3 provider attempts and is an `api_error`.
+- In plain words: one retry fixed every real model failure, at about a third more tokens per run. The difference rests on 4 runs, so it shows the method, not a proven effect.
+
+**Why.**
+- **Harder items before the full run:** the 3 draft items were at the ceiling, so B had nothing to fix.
+- **Every tested rule stated in the prompt:** a test for an unstated rule measures guessing, not ability.
+- **Import the seed only into an empty database:** a fresh Render disk shows results at once, and your local database with live runs is never touched.
+- **Keep the original ids:** trace links stay stable. SQLite's AUTOINCREMENT moves past imported ids, so new experiments never clash (tested).
+- **Only the two final runs:** one model and one dataset version, so nobody compares runs that aren't comparable.
+- **`api_error` reported apart (your choice):** an outage is the provider's failure, not the setup's.
+- **Model time counts only successful calls (your choice):** a failed call has no successful time, and counting its span mixed outage time into the average (8.3 s for the 503 run).
+
+**Alternatives.**
+- **Items:** harden more after the difficulty check (more room for B, but more tuning to one model), or skip the difficulty check.
+- **Seed import:** upsert on every start like the dataset (always present, but mixes with live runs and ids can clash), or renumber seeded experiments from 1.
+- **Dashboard:** a separate `/dashboard` page. It would overlap with step 8's comparison view.
+- **Seed contents:** also include the step 5 and 6 runs. That's more history, but another model and only 3 items.
+- **The 503 run:** rerun B for a clean run. That means replacing data after seeing it.
+
+**Bugs and fixes.**
+- **Runner tests broke when the dataset grew.**
+  - Cause: their scripted fake model answers only items 1–3, so 7 tests failed with 9 items.
+  - Fix: `startServer({ seedItems: [1, 2, 3] })` imports only those items from the real dataset.
+- **A timing test I wrote in step 6 was wrong.**
+  - Cause: it assumed the whole 400 ms pacer interval is wait time. The pacer spaces call *starts*, so the real wait is 400 ms minus attempt 1's own work. It passed only while the machine was fast.
+  - Fix: the tracer takes a `now` option. The test shares one fake clock between the pacer and the tracer, so the wait is exactly 400 ms.
+- **Model time included failed calls.**
+  - Cause: a failed generation has no successful time, so its latency fell back to its whole span.
+  - Fix: count only generations with status `ok`.
+  - Guard: a test with a call that fails after 150 ms. It failed on the old query.
+- **Smaller slips.**
+  - An edit script stopped at a defensive step and silently didn't add a test. The test count gave it away, and it was rerun.
+  - Git Bash rewrote `/` arguments into Windows paths in a browser script. Fixed with `MSYS_NO_PATHCONV=1`.
+
+**Tests added.**
+- Dataset: items 4–9 validate.
+- NFC: composed and decomposed forms match, and missing accents fail.
+- Seed (`test/seed.test.js`):
+  - an export/import round trip gives the same rows, with categories;
+  - the import is idempotent and never mixes with live experiments;
+  - export refuses unknown or running experiments, and a malformed seed fails loudly;
+  - the committed seed loads completely (every trace has one pass score, and a category exactly on a fail);
+  - the dashboard numbers are the same after import;
+  - an API error is left out of the pass rate, the averages and model time.
+
+**Verify.**
+1. `npm test` (135 tests).
+2. Delete or rename your local database (or start with `DB_PATH=data/empty.db`), run `npm start`, and look for "Imported 2 saved experiment(s)" in the log.
+3. The home page shows A 25/27 (93%) and B 26/26 (100%) with 1 API error not counted.
+4. After you push, Render's fresh disk should show the same two experiments.
