@@ -227,7 +227,11 @@ Each step has the same parts:
 
 **Bugs.**
 - **Two tests broke on purpose.** After evaluators were nested, two runner tests still expected the old flat shape. They were updated, and the new tests cover the nested shape.
-- **One issue found and not fixed (open).** A trace's total time in setup B includes the 13 s wait between attempts. The wait sits between observations, never inside one, so per-generation latency is correct, but the experiment table's "Time" column for item 2 showed 14.1 s for about 0.6 s of real work. This is recorded in design.md's known limitations. Compare latency using generations, not trace time.
+- **Total time made B look slow.** A trace's total time in setup B includes the 13 s wait between attempts. The wait sits between observations, never inside one, so per-generation latency was correct, but the experiment table's "Time" column for item 2 showed 14.1 s for about 0.6 s of real work.
+  - You chose (b): show both. The table now has **Model time** (the attempts' `latency_ms`, i.e. the successful provider call as timed by the server), **Test time** (the evaluators), **Wait time** and **Total**.
+  - How wait time is computed: total trace time minus the spans of every attempt and test run, so what is left is the gap between steps. It is computed in SQL (`getExperimentTraces` in `server/db.js`) from data we already store, so no runner change and no schema change, and it works for old traces too.
+  - Alternatives: (a) show only model + test time (hides that B waits); (c) leave it and document it (misleading at a glance); record the wait explicitly from the pacer (exact, but needs a new field on traces).
+  - Guard: the retry-loop wait test checks that a 400 ms pacer shows as about 400 ms of wait time and not as model time, and that a first-try pass has no wait.
 
 **Tests added.**
 - `test/feedback.test.js`:
@@ -243,6 +247,12 @@ Each step has the same parts:
   - An `api_error` on a retry ends the item.
   - The wait between attempts is not inside any latency.
 - `test/scores.test.js`: `max_attempts` outside 1 to 4 is rejected.
+
+**Model switch (during step 6).** We moved from `gemini-3.8-flash` (20 calls a day) to `gemini-3.5-flash-lite` (500 a day), and set `DAILY_CAP=500` in `.env` and `render.yaml`.
+- Why: at 20 a day the step 7 run (about 120 calls) needed 6+ days. At 500 it fits in one day.
+- What to keep in mind: earlier experiments used the other model. Each experiment records its model, so do not compare across models. A lite model may also be weaker, which may help with the ceiling effect.
+- The 13 s wait between calls was kept, since we have not confirmed this model's per-minute limit.
+- Checked with one real call (`npm run hello`).
 
 **Verify.**
 1. `npm test` (122 tests).
