@@ -175,8 +175,11 @@ test('the committed seed loads into a fresh database and is complete', { skip: !
   const itemIds = new Set(dataset.items.map((i) => i.id));
   for (const e of seed.experiments) {
     assert.ok(['finished', 'stopped'].includes(e.experiment.status), `experiment ${e.experiment.id} is ${e.experiment.status}`);
+    // Every item ran, and on its current text: an item edited after the run makes the seed stale.
+    assert.deepEqual(new Set(e.traces.map((t) => t.dataset_item_id)), itemIds, `experiment ${e.experiment.id} does not cover every item`);
     for (const t of e.traces) {
       assert.ok(itemIds.has(t.dataset_item_id), `trace ${t.id} points to unknown item ${t.dataset_item_id}`);
+      assert.equal(t.input, byId(t.dataset_item_id).input, `trace ${t.id} ran on an older text of item ${t.dataset_item_id}`);
       const scores = e.scores.filter((s) => s.trace_id === t.id && s.name === 'pass');
       assert.equal(scores.length, 1, `trace ${t.id} needs exactly one pass score`);
       assert.equal(scores[0].category === null, scores[0].value === 1, `trace ${t.id}: category must be set exactly on a fail`);

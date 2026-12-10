@@ -74,19 +74,25 @@ test('the route checks its input', async () => {
   }
 });
 
-test('the seeded runs: B fixed item 4 and broke nothing; the API error run is left out', async () => {
+test('the seeded runs: B fixed 5 items and broke none; API error runs are left out', async () => {
   const srv = await startServer({ seed: true });
   try {
     importSeed(srv.db);
     const { status, body } = await srv.request('GET', '/api/compare?a=1&b=2');
     assert.equal(status, 200);
-    assert.deepEqual([body.fixed, body.broken, body.same, body.no_data, body.p_value], [1, 0, 8, 0, 1]);
+    assert.deepEqual([body.fixed, body.broken, body.same, body.no_data, body.p_value], [5, 0, 7, 0, 0.0625]);
     const item = (id) => body.items.find((i) => i.item_id === id);
-    assert.deepEqual([item(4).a.passed, item(4).a.counted, item(4).b.passed, item(4).b.counted, item(4).change], [1, 3, 3, 3, 'fixed']);
-    assert.deepEqual([item(6).b.passed, item(6).b.counted, item(6).b.api_errors, item(6).change], [2, 2, 1, 'same']);
-    assert.equal(item(4).a.runs.length, 3);
-    assert.ok(item(4).a.runs.every((r) => typeof r.trace_id === 'string' && [1, 2, 3].includes(r.repeat)));
-    assert.match(body.summary, /#2 \(B: retry loop\) fixed 1 item and broke 0 items; 8 items did not change/);
+    assert.deepEqual([item(11).a.passed, item(11).a.counted, item(11).b.passed, item(11).b.counted, item(11).change], [1, 3, 3, 3, 'fixed']);
+    // Item 5: A had 1 API error and B had 2; only the counted runs are compared.
+    assert.deepEqual([item(5).a.counted, item(5).a.api_errors, item(5).b.counted, item(5).b.api_errors, item(5).change], [2, 1, 1, 2, 'same']);
+    assert.equal(item(11).a.runs.length, 3);
+    assert.ok(item(11).a.runs.every((r) => typeof r.trace_id === 'string' && [1, 2, 3].includes(r.repeat)));
+    assert.match(body.summary, /#2 \(B: retry loop\) fixed 5 items and broke 0 items; 7 items did not change/);
+
+    // The prompt comparison: A with v1 against A2 with v2.
+    const prompts = (await srv.request('GET', '/api/compare?a=1&b=3')).body;
+    assert.deepEqual([prompts.fixed, prompts.broken, prompts.p_value], [1, 1, 1]);
+    assert.deepEqual([prompts.a.prompt_version, prompts.b.prompt_version], [1, 2]);
   } finally {
     await srv.close();
   }
