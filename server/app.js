@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ping, createExperiment, getTrace, getObservations, getScores, listDatasets, getDataset,
   datasetExists, setupExists, listSetups, listExperiments, getExperimentRow, getExperimentTraces, getExperimentSummary, getExperimentRuns,
-} from './db.js';
+  listPrompts, getExperimentPrompt } from './db.js';
 import { llmHandler } from './llmRoute.js';
 import { buildSandboxScript, SANDBOX_CSP } from './sandboxScript.js';
 import { createIngestToken } from './tokens.js';
@@ -80,7 +80,12 @@ export function createApp({
   app.get('/api/experiments/:id', (req, res) => {
     const experiment = getExperimentRow(db, parseId(req.params.id));
     if (!experiment) return res.status(404).json({ error: 'experiment not found' });
-    res.json({ experiment, traces: getExperimentTraces(db, experiment.id), summary: getExperimentSummary(db, experiment.id) });
+    res.json({
+      experiment,
+      prompt: getExperimentPrompt(db, experiment.id) ?? null,
+      traces: getExperimentTraces(db, experiment.id),
+      summary: getExperimentSummary(db, experiment.id),
+    });
   });
 
   // Two experiments on the same dataset, item by item: GET /api/compare?a=ID&b=ID.
@@ -106,6 +111,10 @@ export function createApp({
 
   // The same token as ingest: model calls are tied to a capped, server-created experiment.
   app.post('/api/llm', requireIngestToken({ db, secret: ingestSecret, now }), llmHandler({ db, llm, dailyCap: llmDailyCap, now }));
+
+  app.get('/api/prompts', (req, res) => {
+    res.json({ prompts: listPrompts(db) });
+  });
 
   app.get('/api/setups', (req, res) => {
     res.json({ setups: listSetups(db) });

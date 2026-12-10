@@ -50,6 +50,16 @@ test('builds the system prompt and task on the server and returns the reply', as
   });
 });
 
+test('a setup with prompt v2 sends the v2 template, then the same format rules', async () => {
+  const llm = fakeLlm();
+  await withServer({ llm }, async (srv) => {
+    const { token } = (await srv.request('POST', '/api/experiments', { body: { dataset_id: 1, setup_id: 3 } })).body;
+    assert.equal((await srv.request('POST', '/api/llm', { token, body: { item_id: 1 } })).status, 200);
+    const { prompts } = (await srv.request('GET', '/api/prompts')).body;
+    assert.equal(llm.calls[0].system, `${prompts[1].template}\n\n${formatInstructions('code_writing')}`);
+  });
+});
+
 test('the experiment records the server\'s model, not one from the client', async () => {
   await withServer({ llm: fakeLlm() }, async (srv) => {
     const { id } = await newRun(srv);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { passRate, WILSON_NOTE } from './format.js';
+import { passRate, promptLabel, WILSON_NOTE } from './format.js';
 
 // One experiment: a row per item run with its score, tokens and time, linking to the trace.
 export default function ExperimentPage({ id }) {
@@ -19,7 +19,7 @@ export default function ExperimentPage({ id }) {
   if (error) return <p className="error">Could not load experiment: {error}</p>;
   if (!data) return <p>Loading experiment…</p>;
 
-  const { experiment, traces, summary } = data;
+  const { experiment, prompt, traces, summary } = data;
   // A run that failed with an API error is a provider failure, not a model result: it is
   // reported on its own and left out of the pass rate.
   const scored = traces.filter((t) => t.score !== null);
@@ -38,6 +38,13 @@ export default function ExperimentPage({ id }) {
         {' · '}model {experiment.model ?? 'none'} · started {new Date(experiment.started_at).toLocaleString()}
         {experiment.note && ` · ${experiment.note}`}
       </p>
+      {prompt && (
+        <details>
+          <summary>Prompt {promptLabel(prompt.name, prompt.version, prompt.label)}</summary>
+          <pre>{prompt.template}</pre>
+          <p className="meta">The server adds the answer-format rules for each task type after this text.</p>
+        </details>
+      )}
       <p>
         <strong title={WILSON_NOTE}>{passRate(passed, counted)}</strong> counted runs passed
         {scored.length < traces.length && ` (${traces.length - scored.length} run(s) have no score yet)`}.
