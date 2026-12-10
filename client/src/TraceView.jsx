@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Loading from './Loading.jsx';
 
 // Shows one trace and its observation tree. Click a row to see its input and output.
 export default function TraceView({ id }) {
@@ -16,12 +17,22 @@ export default function TraceView({ id }) {
   }, [id]);
 
   if (error) return <p className="error">Could not load trace: {error}</p>;
-  if (!data) return <p>Loading trace…</p>;
+  if (!data) return <Loading what="trace" />;
 
   const { trace, observations, scores = [] } = data;
+  const pass = scores.find((s) => s.name === 'pass');
   return (
     <section>
+      {trace.experiment_id != null && (
+        <p className="breadcrumb"><a href={`/experiments/${trace.experiment_id}`}>← Experiment #{trace.experiment_id}</a></p>
+      )}
       <h2>{trace.name}</h2>
+      {pass && (
+        <p className={`result ${pass.value === 1 ? 'status-ok' : 'status-error'}`}>
+          {pass.value === 1 ? 'Passed' : `Failed: ${pass.category}`}
+          {pass.value !== 1 && pass.comment && <span className="meta"> · {pass.comment}</span>}
+        </p>
+      )}
       <p className="meta">
         <Status value={trace.status} /> · started {formatTime(trace.started_at)}
         {trace.ended_at && ` · took ${msBetween(trace.started_at, trace.ended_at)} ms`}

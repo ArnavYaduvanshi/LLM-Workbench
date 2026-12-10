@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { passRate, promptLabel, WILSON_NOTE } from './format.js';
+import Loading from './Loading.jsx';
 
 // One experiment: a row per item run with its score, tokens and time, linking to the trace.
 export default function ExperimentPage({ id }) {
@@ -17,7 +18,7 @@ export default function ExperimentPage({ id }) {
   }, [id]);
 
   if (error) return <p className="error">Could not load experiment: {error}</p>;
-  if (!data) return <p>Loading experiment…</p>;
+  if (!data) return <Loading what="experiment" />;
 
   const { experiment, prompt, traces, summary } = data;
   // A run that failed with an API error is a provider failure, not a model result: it is
@@ -62,13 +63,13 @@ export default function ExperimentPage({ id }) {
           {apiErrors > 0 && ` · API errors (not counted): ${apiErrors}`}
         </p>
       )}
-      <table>
+      <div className="table-wrap"><table>
         <thead>
-          <tr><th>Item</th><th>Repeat</th><th>Result</th><th>Model turns</th><th>Tokens in / out</th>
-            <th title="Time the model took to answer, summed over attempts (the successful provider call, timed by the server)">Model time</th>
-            <th title="Time spent running the tests in the sandbox">Test time</th>
-            <th title="Time between steps, mostly the rate-limit wait between attempts">Wait time</th>
-            <th title="Wall-clock time from opening to closing the trace">Total</th><th>Trace</th></tr>
+          <tr><th>Item</th><th>Repeat</th><th>Result</th><th className="num">Model turns</th><th className="num">Tokens in / out</th>
+            <th className="num" title="Time the model took to answer, summed over attempts (the successful provider call, timed by the server)">Model time</th>
+            <th className="num" title="Time spent running the tests in the sandbox">Test time</th>
+            <th className="num" title="Time between steps, mostly the rate-limit wait between attempts">Wait time</th>
+            <th className="num" title="Wall-clock time from opening to closing the trace">Total</th><th>Trace</th></tr>
         </thead>
         <tbody>
           {traces.map((t) => {
@@ -80,18 +81,18 @@ export default function ExperimentPage({ id }) {
                 <td className={t.score === 1 ? 'status-ok' : 'status-error'}>
                   {t.score === null ? 'no score' : t.score === 1 ? 'pass' : `fail: ${t.category}`}
                 </td>
-                <td>{t.generations}</td>
-                <td>{t.tokens_in} / {t.tokens_out}</td>
-                <td>{seconds(t.model_ms)}</td>
-                <td>{seconds(t.test_ms)}</td>
-                <td>{seconds(t.wait_ms)}</td>
-                <td>{t.ended_at ? seconds(Date.parse(t.ended_at) - Date.parse(t.started_at)) : ''}</td>
+                <td className="num">{t.generations}</td>
+                <td className="num">{t.tokens_in} / {t.tokens_out}</td>
+                <td className="num">{seconds(t.model_ms)}</td>
+                <td className="num">{seconds(t.test_ms)}</td>
+                <td className="num">{seconds(t.wait_ms)}</td>
+                <td className="num">{t.ended_at ? seconds(Date.parse(t.ended_at) - Date.parse(t.started_at)) : ''}</td>
                 <td><a href={`/traces/${t.id}`}>open</a></td>
               </tr>
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </section>
   );
 }
