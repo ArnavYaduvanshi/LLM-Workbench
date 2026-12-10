@@ -82,11 +82,11 @@ Express also serves the built React files, so the whole thing deploys as one ser
 1. The runner opens a trace for the item and records the dataset item, the setup and the prompt version.
 2. The runner asks the API for a model turn. The API validates the request, adds the system prompt, calls the provider, and returns text plus token counts. The client records a generation observation.
 3. The runner extracts the code and runs the item's tests in the Worker. The client records an evaluator observation with the test output.
-4. If tests fail and attempts remain (maximum 3), the failure output is appended to the history and the loop returns to step 2. Each retry adds child observations to the same trace.
+4. If tests fail and attempts remain (maximum 3), the model's answer and feedback built from the failure are appended to the history and the loop returns to step 2. Each attempt is a generation named `attempt N` directly under the trace, with its evaluator nested under it, so a retry shows as a second attempt in the same trace.
 5. The final test result becomes a score: pass or fail, plus a failure category.
 6. The client flushes its queue and the trace closes.
 
-**Setup A** is one generation, one evaluator observation and one score. **Setup C (Tier 2, tool agent)** replaces steps 3 and 4 with a tool loop: the model requests read_file, write_file or run_tests, the runner executes them against an in-memory file map and the Worker, each call is a tool observation, and a step limit (default 6) ends the loop.
+**Setup A** is one generation with its evaluator nested under it, and one score. **Setup C (Tier 2, tool agent)** replaces steps 3 and 4 with a tool loop: the model requests read_file, write_file or run_tests, the runner executes them against an in-memory file map and the Worker, each call is a tool observation, and a step limit (default 6) ends the loop.
 
 ## 5. Data model
 
@@ -246,6 +246,10 @@ Decisions made during the build that refine or change the first draft.
 | 180 s per model attempt; timeouts are never retried; provider attempts are shown as children of the generation | In the first real run, 60 s was too short for this thinking model. Retrying timeouts used 10 of 19 calls and turned 2 runs into `api_error`, and the retries were invisible in the trace |
 | Rate-limit waits happen outside traces and observations | Otherwise every latency would include the wait (a bug caught in a browser check, now covered by a test) |
 | Steps 5 and 6 use the 3 draft items; 5 to 7 more are added at the start of step 7, before the full run, for 8 to 10 in total | The prompt format, answer parsing and retry feedback are settled on 3 items first, which is cheaper to change and uses less model quota |
+| Evaluators are nested under the generation they graded; attempts are siblings under the trace (setup A has the same shape) | No schema change: `parent_id` already supports it. Each answer sits next to its own test result, and A and B traces read the same way |
+| Retry feedback: code items get the failing test names and assertion messages (at most 10, each cut to 300 characters) and console output; extraction items get only the names of wrong fields, never expected values; a bad format gets the parser error and the format rules again. Capped at 4000 characters | The model should learn what failed, not be handed the answer. Showing expected values would turn B into copying, and A against B would no longer be a fair comparison |
+| B retries after any failure, up to `config.max_attempts` (3), and never after `api_error`; the score is the last attempt's result and category | A failed model call has no answer to give feedback on, and retrying it would spend quota on the same request |
+| `max_attempts` must be 1 to 4; follow-up messages may be up to 20 KB each | Each retry adds 2 follow-ups and `/api/llm` allows 6. A follow-up can be the model's previous answer, which can be longer than the 8 KB limit set in step 5 |
 | Repeats stay at 3 per item and setup | Repeats measure run-to-run variation on the same item; the paired comparison counts items, so more items help more than more repeats |
 
 **Known limitations**
@@ -259,5 +263,6 @@ Decisions made during the build that refine or change the first draft.
 - **The CSP depends on the browser.** The blocking was verified in Chromium (Edge). Other browsers should apply a worker's own CSP header too, but this has not been tested.
 - **Model quota.** The current key allows 20 calls a day and 5 a minute. A setup A run of 3 items with 3 repeats is 9 calls; setup B can use up to 3 calls per run. A full step 7 run (10 items, 3 repeats, A and B) needs up to about 120 calls, which is 6 or more days on this key. Our daily count resets at 00:00 UTC, while Google's resets on its own schedule, and local and deployed servers keep separate counts for the same key.
 - **Ceiling effect.** In the first real setup A run, every call that returned an answer passed, and an audit confirmed that the grader is sound: re-grading matched, every deliberately broken answer failed, and unseen inputs passed. The 3 draft items are too easy for this model, so setup B would have nothing to improve. The items added in step 7 must be harder.
+- **Trace time includes waits between attempts.** In setup B the 13 s rate-limit wait between attempts happens inside the trace (between observations, never inside one), so a trace's total time is longer than the model and test time. Compare latency with the generations' `latency_ms`, not with trace time.
 - **Small dataset.** With 8 to 10 items the comparison demonstrates the method rather than proving a difference. For example, if B fixes 5 items and breaks none, the exact McNemar p-value is still about 0.06, and a 70% pass rate over 30 runs has a Wilson interval of about 52% to 83%.
 - **Dataset edits change history.** Editing an item in `datasets/v1.json` also changes it for experiments that already ran. Give an item a new id when its meaning changes.
