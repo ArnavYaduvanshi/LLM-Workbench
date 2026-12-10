@@ -33,6 +33,13 @@ export function passRate(passed, runs) {
 export const WILSON_NOTE =
   'The range is a 95% Wilson interval: the true pass rates that fit this result. It treats runs as independent; repeats of one item are not, so the real range is somewhat wider.';
 
+// The lines of text as [{ text, changed }], where changed means the line is not in other.
+// Used to mark what one prompt version adds to (or lacks from) another.
+export function markChangedLines(text, other) {
+  const otherLines = new Set(other.split('\n'));
+  return text.split('\n').map((line) => ({ text: line, changed: !otherLines.has(line) }));
+}
+
 // A prompt version as shown on the pages, for example "default v2 (self-check)".
 export function promptLabel(name, version, label) {
   if (!name) return '';

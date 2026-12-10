@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { passRate, promptLabel, WILSON_NOTE } from './format.js';
 import Loading from './Loading.jsx';
+import { StatTiles, ByTypeTable, FailuresTable } from './Stats.jsx';
+import { PromptPanel } from './PromptView.jsx';
 
 // One experiment: a row per item run with its score, tokens and time, linking to the trace.
 export default function ExperimentPage({ id }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [prompts, setPrompts] = useState([]);
 
   useEffect(() => {
     fetch(`/api/experiments/${encodeURIComponent(id)}`)
@@ -16,6 +18,11 @@ export default function ExperimentPage({ id }) {
       })
       .catch((err) => setError(err.message));
   }, [id]);
+
+  // Every prompt version, to mark what this experiment's prompt adds to the previous version.
+  useEffect(() => {
+    fetch('/api/prompts').then((res) => res.json()).then((body) => setPrompts(body.prompts ?? [])).catch(() => {});
+  }, []);
 
   if (error) return <p className="error">Could not load experiment: {error}</p>;
   if (!data) return <Loading what="experiment" />;
@@ -28,6 +35,7 @@ export default function ExperimentPage({ id }) {
   const counted = scored.length - apiErrors;
   const passed = scored.filter((t) => t.score === 1).length;
   const modelFailures = summary?.categories.filter((c) => c.category !== 'api_error') ?? [];
+  const base = prompt && prompts.find((p) => p.name === prompt.name && p.version === prompt.version - 1);
 
   return (
     <section>
@@ -39,30 +47,16 @@ export default function ExperimentPage({ id }) {
         {' · '}model {experiment.model ?? 'none'} · started {new Date(experiment.started_at).toLocaleString()}
         {experiment.note && ` · ${experiment.note}`}
       </p>
-      {prompt && (
-        <details>
-          <summary>Prompt {promptLabel(prompt.name, prompt.version, prompt.label)}</summary>
-          <pre>{prompt.template}</pre>
-          <p className="meta">The server adds the answer-format rules for each task type after this text.</p>
-        </details>
-      )}
-      <p>
-        <strong title={WILSON_NOTE}>{passRate(passed, counted)}</strong> counted runs passed
-        {scored.length < traces.length && ` (${traces.length - scored.length} run(s) have no score yet)`}.
-        {apiErrors > 0 && ` ${apiErrors} run(s) failed with an API error and are not counted.`}
-      </p>
+      <StatTiles passed={passed} counted={counted} total={traces.length} apiErrors={apiErrors} />
+      {scored.length < traces.length && <p className="meta">{traces.length - scored.length} run(s) have no score yet.</p>}
       {summary && summary.by_type.length > 0 && (
-        <p>
-          <span title={WILSON_NOTE}>By task type (95% range):</span>{' '}
-          {summary.by_type.map((t, i) => (
-            <span key={t.type}>{i > 0 && ' · '}{t.type} {passRate(t.passed, t.runs)}</span>
-          ))}
-          <br />
-          Failures:{' '}
-          {modelFailures.length === 0 ? 'none' : modelFailures.map((c) => `${c.category} ${c.runs}`).join(' · ')}
-          {apiErrors > 0 && ` · API errors (not counted): ${apiErrors}`}
-        </p>
+        <div className="side-by-side">
+          <ByTypeTable rows={summary.by_type} />
+          <FailuresTable rows={modelFailures} />
+        </div>
       )}
+      {prompt && <PromptPanel prompt={prompt} base={base} />}
+      <h3>Runs</h3>
       <div className="table-wrap"><table>
         <thead>
           <tr><th>Item</th><th>Repeat</th><th>Result</th><th className="num">Model turns</th><th className="num">Tokens in / out</th>

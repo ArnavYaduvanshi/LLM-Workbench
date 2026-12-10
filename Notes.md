@@ -733,3 +733,37 @@ range  = center ± margin
 **How to check.**
 1. Clone the repo into a new folder and follow the README's "Run it locally" section exactly. Without editing `.env` the server refuses to start; with `INGEST_SECRET` set, everything works and the seeded results show.
 2. On that server, press Run on `/run`: it stops at once and explains that the server has no model key.
+
+---
+
+## After step 10: prompt display and tidier stats
+
+**What.**
+- **Experiment page:**
+  - a "System prompt" panel, open by default, with Code writing / Bug fixing / Extraction buttons;
+  - it shows exactly what the model received as the system prompt for that task type;
+  - for v2, the self-check sentence is highlighted as new since v1.
+- **Compare page:** when the two experiments used different prompts, both system prompts are shown side by side with one shared type switch. Lines only in B are green, lines only in A red.
+- **Stats:** three tiles (pass rate with its 95% range, counted runs, API errors), plus two small tables (by task type, by failure). The compare page shows the tiles for A and B side by side; the pass-rate and API-error rows left its table.
+
+**How.**
+- `buildSystemPrompt(template, type)` in `answerFormat.js` is the only place the system prompt is put together. The server's `/api/llm` and both pages call it, so a page cannot show a different prompt from the one the model got.
+- `markChangedLines()` in `format.js` marks lines missing from the other version (a line-level comparison; enough for prompts that add or remove whole sentences).
+- Compare finds each template through the new `prompt_id` in the experiment list; the experiment page compares with the previous version of the same prompt name.
+- `Stats.jsx` (tiles, two tables) and `PromptView.jsx` (type switch, prompt, panel) are shared by both pages.
+
+**Why.** The prompt is the whole point of A against A2, so it should be visible, not folded away. Tiles make the headline numbers easy to scan.
+
+**Alternatives.**
+- **A separate `/prompts` page:** one more place to go.
+- **A word-level diff:** more precise, but needs more code than whole-sentence changes call for.
+
+**Tests added.**
+- For every setup (so both prompt versions) and every task type, the system prompt the server sent equals `buildSystemPrompt()`.
+- The diff marks only the self-check sentence as new in v2, and nothing as new in v1.
+- The experiment list includes `prompt_id`.
+
+**Checked in a browser:**
+- both pages at desktop width;
+- the experiment page at phone width (tiles wrap, tables stack);
+- clicking the type buttons on both pages changes the shown prompt, with no errors.

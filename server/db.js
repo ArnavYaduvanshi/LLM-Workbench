@@ -191,7 +191,7 @@ export function listExperiments(db) {
          LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
        )
        SELECT e.*, s.name AS setup_name, s.kind AS setup_kind, d.name AS dataset_name,
-              p.name AS prompt_name, p.version AS prompt_version, p.label AS prompt_label,
+              p.id AS prompt_id, p.name AS prompt_name, p.version AS prompt_version, p.label AS prompt_label,
               COUNT(r.id) AS trace_count,
               COALESCE(SUM(r.counted), 0) AS scored_count,
               COALESCE(SUM(r.api_error), 0) AS api_error_count,
