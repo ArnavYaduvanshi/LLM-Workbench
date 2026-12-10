@@ -12,6 +12,7 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test test/*.test.js",
     "hello": "node --env-file=.env scripts/hello-gemini.js",
+    "export-seed": "node scripts/export-seed.js",
     "demo-trace": "node scripts/demo-trace.js"
   },
   "dependencies": {

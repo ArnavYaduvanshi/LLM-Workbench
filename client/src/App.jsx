@@ -3,6 +3,7 @@ import TraceView from './TraceView.jsx';
 import SandboxPage from './SandboxPage.jsx';
 import RunPage from './RunPage.jsx';
 import ExperimentPage from './ExperimentPage.jsx';
+import { passRate } from './format.js';
 
 // No router library: a few fixed paths, matched by hand.
 function pageFor(pathname) {
@@ -58,7 +59,15 @@ function Home() {
       ) : (
         <table>
           <thead>
-            <tr><th>#</th><th>Setup</th><th>Dataset</th><th>Model</th><th>Status</th><th>Passed</th><th>Started</th></tr>
+            <tr>
+              <th>#</th><th>Setup</th><th>Dataset</th><th>Model</th><th>Status</th>
+              <th title="Passed runs out of scored runs">Pass rate</th>
+              <th title="Average model turns per run (setup B can use up to 3)">Turns / run</th>
+              <th title="Average tokens (in + out) per scored run">Tokens / run</th>
+              <th title="All tokens spent divided by runs passed: what one success cost">Tokens / solved</th>
+              <th title="Average time the model took per run, without rate-limit waits">Model time / run</th>
+              <th>Started</th>
+            </tr>
           </thead>
           <tbody>
             {runs.map((e) => (
@@ -68,7 +77,11 @@ function Home() {
                 <td>{e.dataset_name}</td>
                 <td>{e.model}</td>
                 <td>{e.status}</td>
-                <td>{e.passed_count ?? 0} / {e.trace_count}</td>
+                <td>{passRate(e.passed_count ?? 0, e.scored_count)}</td>
+                <td>{e.avg_turns === null ? '' : e.avg_turns.toFixed(1)}</td>
+                <td>{e.tokens_per_run === null ? '' : Math.round(e.tokens_per_run)}</td>
+                <td>{e.tokens_per_solved === null ? '' : Math.round(e.tokens_per_solved)}</td>
+                <td>{e.avg_model_ms === null ? '' : `${(e.avg_model_ms / 1000).toFixed(1)} s`}</td>
                 <td>{new Date(e.started_at).toLocaleString()}</td>
               </tr>
             ))}

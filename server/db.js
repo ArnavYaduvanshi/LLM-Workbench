@@ -171,21 +171,60 @@ export function finishExperiment(db, { id, status, finished_at }) {
   ).run(status, finished_at, id);
 }
 
-// One row per experiment with its setup name and how many traces passed.
+// One row per experiment with its setup, pass count and the dashboard's headline numbers.
+// Averages are over scored runs. tokens_per_solved is all tokens spent divided by runs passed,
+// so it is what one success cost, failed runs included. Uses IS_STEP, defined below.
 export function listExperiments(db) {
   return db
     .prepare(
-      `SELECT e.*, s.name AS setup_name, s.kind AS setup_kind, d.name AS dataset_name,
-              COUNT(t.id) AS trace_count,
-              SUM(CASE WHEN sc.value = 1 THEN 1 ELSE 0 END) AS passed_count
+      `WITH run AS (
+         SELECT t.id, t.experiment_id, sc.value AS score,
+                (SELECT COALESCE(SUM(COALESCE(o.tokens_in, 0) + COALESCE(o.tokens_out, 0)), 0)
+                   FROM observations o WHERE o.trace_id = t.id) AS tokens,
+                (SELECT COUNT(*) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS turns,
+                (SELECT COALESCE(SUM(latency_ms), 0) FROM observations o WHERE ${IS_STEP} AND o.type = 'generation') AS model_ms
+         FROM traces t
+         LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
+       )
+       SELECT e.*, s.name AS setup_name, s.kind AS setup_kind, d.name AS dataset_name,
+              COUNT(r.id) AS trace_count,
+              COUNT(r.score) AS scored_count,
+              SUM(CASE WHEN r.score = 1 THEN 1 ELSE 0 END) AS passed_count,
+              AVG(CASE WHEN r.score IS NOT NULL THEN r.turns END) AS avg_turns,
+              AVG(CASE WHEN r.score IS NOT NULL THEN r.tokens END) AS tokens_per_run,
+              SUM(CASE WHEN r.score IS NOT NULL THEN r.tokens END) * 1.0
+                / NULLIF(SUM(CASE WHEN r.score = 1 THEN 1 ELSE 0 END), 0) AS tokens_per_solved,
+              AVG(CASE WHEN r.score IS NOT NULL THEN r.model_ms END) AS avg_model_ms
        FROM experiments e
        LEFT JOIN setups s ON s.id = e.setup_id
        LEFT JOIN datasets d ON d.id = e.dataset_id
-       LEFT JOIN traces t ON t.experiment_id = e.id
-       LEFT JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
+       LEFT JOIN run r ON r.experiment_id = e.id
        GROUP BY e.id ORDER BY e.id DESC`,
     )
     .all();
+}
+
+// Pass rate by task type, and how many failed runs fell in each category.
+export function getExperimentSummary(db, experimentId) {
+  const byType = db
+    .prepare(
+      `SELECT i.type, COUNT(sc.id) AS runs, SUM(CASE WHEN sc.value = 1 THEN 1 ELSE 0 END) AS passed
+       FROM traces t
+       JOIN dataset_items i ON i.id = t.dataset_item_id
+       JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
+       WHERE t.experiment_id = ?
+       GROUP BY i.type ORDER BY MIN(i.id)`,
+    )
+    .all(experimentId);
+  const categories = db
+    .prepare(
+      `SELECT sc.category, COUNT(*) AS runs
+       FROM traces t JOIN scores sc ON sc.trace_id = t.id AND sc.name = 'pass'
+       WHERE t.experiment_id = ? AND sc.value = 0
+       GROUP BY sc.category ORDER BY runs DESC, sc.category`,
+    )
+    .all(experimentId);
+  return { by_type: byType, categories };
 }
 
 // A model turn is a generation that is not a provider attempt nested under another generation.
@@ -434,4 +473,48 @@ export function getObservations(db, traceId) {
   return db
     .prepare('SELECT * FROM observations WHERE trace_id = ? ORDER BY started_at, rowid')
     .all(traceId);
+}
+
+// --- seed export and import ---
+
+// The columns copied for saved experiments. Listed by hand so the seed file has a fixed shape,
+// and a schema change shows up here instead of silently changing the file.
+export const SEED_COLUMNS = {
+  experiments: ['id', 'dataset_id', 'setup_id', 'model', 'status', 'note', 'started_at', 'finished_at'],
+  traces: ['id', 'experiment_id', 'dataset_item_id', 'name', 'input', 'output', 'started_at', 'ended_at', 'status', 'metadata_json', 'truncated'],
+  observations: ['id', 'trace_id', 'parent_id', 'type', 'name', 'input', 'output', 'model', 'tokens_in', 'tokens_out', 'latency_ms', 'status', 'started_at', 'ended_at', 'truncated'],
+  scores: ['id', 'trace_id', 'observation_id', 'name', 'value', 'category', 'source', 'comment'],
+};
+const cols = (table, alias) => SEED_COLUMNS[table].map((c) => `${alias}.${c}`).join(', ');
+
+export function countExperiments(db) {
+  return db.prepare('SELECT COUNT(*) AS n FROM experiments').get().n;
+}
+
+// One experiment with all its rows, in insertion order (rowid), so a parent row always comes
+// before the rows that point to it and the import never breaks a foreign key.
+export function exportExperimentRows(db, id) {
+  const experiment = db.prepare(`SELECT ${cols('experiments', 'e')} FROM experiments e WHERE e.id = ?`).get(id);
+  if (!experiment) return null;
+  const traces = db.prepare(`SELECT ${cols('traces', 't')} FROM traces t WHERE t.experiment_id = ? ORDER BY t.rowid`).all(id);
+  const observations = db
+    .prepare(`SELECT ${cols('observations', 'o')} FROM observations o JOIN traces t ON t.id = o.trace_id
+              WHERE t.experiment_id = ? ORDER BY o.rowid`)
+    .all(id);
+  const scores = db
+    .prepare(`SELECT ${cols('scores', 's')} FROM scores s JOIN traces t ON t.id = s.trace_id
+              WHERE t.experiment_id = ? ORDER BY s.rowid`)
+    .all(id);
+  return { experiment, traces, observations, scores };
+}
+
+// Inserts one saved row with its original id; a row whose id exists already is left alone,
+// so importing the same seed twice changes nothing.
+export function insertSeedRow(db, table, row) {
+  const names = SEED_COLUMNS[table];
+  const values = Object.fromEntries(names.map((c) => [c, row[c] ?? null]));
+  db.prepare(
+    `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map((c) => '@' + c).join(', ')})
+     ON CONFLICT (id) DO NOTHING`,
+  ).run(values);
 }
