@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { passRate, promptLabel, WILSON_NOTE } from './format.js';
+import Loading from './Loading.jsx';
 
 // Two experiments side by side: headline numbers, the summary in plain words, and every item
 // with each run linked to its trace. The choice lives in the URL (/compare?a=1&b=2), so a
@@ -40,7 +41,7 @@ export default function ComparePage() {
       .catch((err) => setError(err.message));
   }, [pick.a, pick.b]);
 
-  if (experiments === null) return <p>Loading experiments…</p>;
+  if (experiments === null) return <Loading what="experiments" />;
   if (experiments.length < 2) return <p>At least two experiments are needed to compare.</p>;
 
   const chooser = (side) => (
@@ -58,7 +59,7 @@ export default function ComparePage() {
         A (baseline) {chooser('a')} &nbsp;against&nbsp; B {chooser('b')}
       </p>
       {error && <p className="error">Cannot compare: {error}</p>}
-      {!error && !data && <p>Loading comparison…</p>}
+      {!error && !data && <Loading what="comparison" />}
       {data && <Comparison data={data} />}
     </section>
   );
