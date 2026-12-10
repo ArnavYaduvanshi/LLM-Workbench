@@ -88,4 +88,15 @@ test('setups seed is well formed and its import is idempotent', () => {
   importSetups(srv.db);
   assert.deepEqual(listSetups(srv.db), before);
   assert.equal(before[0].kind, 'single_shot');
+  assert.deepEqual(before.map((s) => [s.kind, s.prompt_id]), [['single_shot', 1], ['retry_loop', 1]]);
+  assert.equal(before[1].config.max_attempts, 3);
+});
+
+test('a retry_loop setup must set max_attempts from 1 to 4', () => {
+  const data = JSON.parse(fs.readFileSync(SETUPS_FILE, 'utf8'));
+  const b = data.setups.find((s) => s.kind === 'retry_loop');
+  for (const bad of [undefined, 0, 5, 2.5, '3']) {
+    b.config = { max_attempts: bad };
+    assert.match(checkSetupsShape(data), /max_attempts from 1 to 4/, String(bad));
+  }
 });

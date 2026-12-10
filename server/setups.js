@@ -33,6 +33,10 @@ export function checkSetupsShape(data) {
     if (typeof s.name !== 'string' || !SETUP_KINDS.includes(s.kind)) return `setup ${s.id}: needs name and a known kind`;
     if (!promptIds.has(s.prompt_id)) return `setup ${s.id}: prompt_id ${s.prompt_id} is not in this file`;
     if (s.config !== undefined && !isObject(s.config)) return `setup ${s.id}: config must be an object`;
+    // Each extra attempt adds 2 follow-ups, and /api/llm accepts at most 6, so at most 4 attempts.
+    if (s.kind === 'retry_loop' && !(Number.isInteger(s.config?.max_attempts) && s.config.max_attempts >= 1 && s.config.max_attempts <= 4)) {
+      return `setup ${s.id}: retry_loop needs config.max_attempts from 1 to 4`;
+    }
   }
   return null;
 }
