@@ -548,3 +548,74 @@ range  = center ± margin
 **How to check.**
 1. `npm test`: every item validates, and all 32 mutants fail.
 2. Open `test/mutants.test.js` and change one mutant's replacement so it matches the reference. That test then fails with "the tests pass on this mutant".
+
+---
+
+## Step 9 (Tier 2), part 3: Prompt versions and the new seed
+
+**What.**
+- A second prompt version, **v2 "self-check"**: v1 plus one sentence, "Before you answer, go through the task's rules one by one and check your answer against each of them."
+- A new setup, **A2: single shot**, that uses it.
+- `GET /api/prompts` lists the prompt versions.
+- Each experiment's prompt is shown:
+  - on the home page (new Prompt column);
+  - on the experiment page (name, version and the full template, in a fold-out);
+  - on `/compare` (a Prompt row, the version in the dropdowns, and "The two experiments used different prompts" when they differ).
+- A new seed: #1 A (v1), #2 B (v1) and #3 A2 (v2), all on the 12 hardened items with 3 repeats. It replaces the step 7 seed.
+
+**How.**
+- No schema change. A setup is already a strategy plus a prompt, so a new prompt version is a new `prompts` row plus a new `setups` row. `listExperiments` and the experiment route join setups to prompts.
+- `promptLabel()` in `format.js` formats "default v2 (self-check)" the same way on all three pages.
+- **Seeding:**
+  1. Start a server on an empty `data/seed-run.db`, with `seed/experiments.json` moved aside only during startup, so the old seed isn't imported and the new runs get ids 1–3. (The old database is kept as `data/seed-run-old.db`.)
+  2. Run A, B and A2 one after another from `/run` in a headless browser.
+  3. Export with `npm run export-seed -- --db data/seed-run.db 1 2 3`.
+  4. Check that the seed contains neither the API key nor the ingest secret.
+
+**Results (12 items, 3 repeats, `gemini-3.5-flash-lite`).**
+
+| | Pass rate (95% range) | API errors | Tokens / run | Tokens / solved | Model time / run |
+|---|---|---|---|---|---|
+| #1 A, prompt v1 | 18 / 33 (55%, 38–70%) | 3 | 1395 | 2558 | 5.1 s |
+| #2 B, prompt v1 | 24 / 33 (73%, 56–85%) | 3 | 3637 | 5001 | 8.4 s |
+| #3 A2, prompt v2 | 19 / 36 (53%, 37–68%) | 0 | 2122 | 4021 | 8.5 s |
+
+- **B against A:** B fixed 5 items (1, 2, 4, 9, 11) and broke none, p = 0.06. That is suggestive but not significant: with 12 items, even 5 against 0 is not enough.
+- **v2 against v1 (both single shot):** v2 fixed item 1 and broke item 9, p = 1. There is no evidence the self-check sentence helps, and it cost about 50% more tokens and more model time. The model writes more, but doesn't catch more.
+- **Never solved by any setup:**
+  - item 10: `-2^2` and the syntax-error-first rule;
+  - item 12: the model computes each flight's minutes from the UTC offsets, but then gives the local-clock total, 1150 instead of 1450.
+
+  Both were checked against their prompts: the rules are stated, so these are model mistakes.
+
+**Why.**
+- **v2 differs by one sentence (your choice 1a):** any difference comes from that sentence alone.
+- **Only setup A uses v2 (2a):** one call per item, so the retry loop doesn't mix with the prompt effect.
+- **The prompt text on the experiment page (3a):** a reader can see exactly what the model was told.
+- **Never edit a used prompt or setup:** an experiment's prompt is read through its setup, so an edit would silently rewrite history. A new version gets new ids.
+
+**Alternatives.**
+- **An `experiments.prompt_id` column,** so any setup could be combined with any prompt at run time. More flexible, but it needs a migration and a second dropdown, and it adds combinations nobody runs.
+- **A minimal prompt ("Solve the task.") as v2.** It would test whether framing matters at all, not whether a plausible fix helps.
+- **Running B with v2 too.** That would need 36–108 more calls, and it would mix two effects.
+
+**Bugs and gaps found.**
+- **The seed test passed on a stale seed.**
+  - Cause: it checked only that every trace pointed to an existing item id. After the dataset was edited in place, the old seed still passed, although its traces ran on old texts and didn't cover items 10–12.
+  - Fix: the test now checks that every experiment covers every item, and that each trace's input equals the item's current text.
+  - Guard: confirmed it fails on the old seed ("experiment 1 does not cover every item").
+- **The browser run script could start the next run too early.** It stopped waiting after 40 minutes. A worst-case B run (108 calls) could take longer, and the next run would then share the rate limit with it. The wait was raised to 90 minutes before B started. This was a scratch script, not project code.
+- **An outdated compare test.** It asserted the old seed's numbers ("B fixed item 4"). It now asserts the new seed: 5 fixed, 0 broken, p = 0.0625, API errors left out on item 5, and the A vs A2 comparison.
+
+**Limits.**
+- 12 items: the sign test can't call even a 5–0 split significant.
+- One model, one run of each setup; repeats aren't independent.
+- v2 was tried in only one setup.
+
+**How to check.**
+1. `npm test`.
+2. `npm run build`, then start the server on a fresh database (`DB_PATH=data/fresh.db npm start`).
+3. On the home page there are 3 experiments with a Prompt column.
+4. `/experiments/3`: open "Prompt default v2 (self-check)" to see the template.
+5. `/compare?a=1&b=3`: the Prompt row, the "different prompts" note and "fixed 1 item and broke 1 item".
+6. `/compare?a=1&b=2`: "fixed 5 items and broke 0 items … p = 0.06".
