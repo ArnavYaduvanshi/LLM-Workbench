@@ -147,6 +147,13 @@ test('the rate-limit wait between attempts is outside every observation', async 
     for (const generation of trace.observations) {
       assert.ok(generation.latency_ms < 300, `${generation.name} latency includes the wait`);
     }
+    // The experiment table splits the time: the one wait between attempts is wait time, not model time.
+    const [retried, ...firstTry] = traces;
+    assert.ok(retried.wait_ms >= 350 && retried.wait_ms < 1000, `wait_ms ${retried.wait_ms}`);
+    assert.ok(retried.model_ms < 300, `model_ms ${retried.model_ms}`);
+    assert.ok(retried.test_ms >= 0);
+    // An item that passed first time had no wait inside its trace (the wait is before it opens).
+    for (const t of firstTry) assert.ok(t.wait_ms < 100, `wait_ms ${t.wait_ms} on a first-try pass`);
   } finally {
     await srv.close();
   }

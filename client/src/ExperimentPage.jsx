@@ -38,7 +38,11 @@ export default function ExperimentPage({ id }) {
       </p>
       <table>
         <thead>
-          <tr><th>Item</th><th>Repeat</th><th>Result</th><th>Model turns</th><th>Tokens in / out</th><th>Time</th><th>Trace</th></tr>
+          <tr><th>Item</th><th>Repeat</th><th>Result</th><th>Model turns</th><th>Tokens in / out</th>
+            <th title="Time the model took to answer, summed over attempts (the successful provider call, timed by the server)">Model time</th>
+            <th title="Time spent running the tests in the sandbox">Test time</th>
+            <th title="Time between steps, mostly the rate-limit wait between attempts">Wait time</th>
+            <th title="Wall-clock time from opening to closing the trace">Total</th><th>Trace</th></tr>
         </thead>
         <tbody>
           {traces.map((t) => {
@@ -52,7 +56,10 @@ export default function ExperimentPage({ id }) {
                 </td>
                 <td>{t.generations}</td>
                 <td>{t.tokens_in} / {t.tokens_out}</td>
-                <td>{t.ended_at ? `${((Date.parse(t.ended_at) - Date.parse(t.started_at)) / 1000).toFixed(1)} s` : ''}</td>
+                <td>{seconds(t.model_ms)}</td>
+                <td>{seconds(t.test_ms)}</td>
+                <td>{seconds(t.wait_ms)}</td>
+                <td>{t.ended_at ? seconds(Date.parse(t.ended_at) - Date.parse(t.started_at)) : ''}</td>
                 <td><a href={`/traces/${t.id}`}>open</a></td>
               </tr>
             );
@@ -62,6 +69,8 @@ export default function ExperimentPage({ id }) {
     </section>
   );
 }
+
+const seconds = (ms) => (ms === null || ms === undefined ? '' : `${(ms / 1000).toFixed(1)} s`);
 
 function safeParse(text) {
   try {
