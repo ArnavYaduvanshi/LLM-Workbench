@@ -103,6 +103,7 @@ The schema lives in `server/db.js`. These choices are not yet in the PDF:
 - Runner tests start the server with `seedItems: [1, 2, 3]`, so their scripted answers do not change when the dataset grows. Timing tests use a fake clock: `createPacer(ms, { now, sleep })` and `createTracer({ now })`.
 - Failure categories: `syntax_error`, `runtime_error`, `wrong_output`, `timeout`, `bad_format`, `step_limit`, `api_error`.
 - Report pass rate with a Wilson interval. Compare experiments item by item with a regression diff and a paired test (McNemar). Describe results in plain words and state limits.
+- The comparison (`server/compare.js`, `GET /api/compare?a=ID&b=ID`, page `/compare?a=1&b=2`) needs both experiments on the same dataset; setups and models may differ. Each item's result is its pass fraction over counted runs (`api_error` runs are not counted): higher in B is fixed, lower is broken, equal is same, and an item with no counted run on one side is "no data". The paired test is an exact two-sided sign test on fixed vs broken items (McNemar on items). `describe()` writes the result and its limits in plain words.
 
 ## Conventions
 
