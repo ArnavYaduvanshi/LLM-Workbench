@@ -767,3 +767,13 @@ range  = center ± margin
 - both pages at desktop width;
 - the experiment page at phone width (tiles wrap, tables stack);
 - clicking the type buttons on both pages changes the shown prompt, with no errors.
+
+**Model badge on the home page (same session).**
+- **What:** a badge under the intro, "MODEL `gemini-3.5-flash-lite` · New runs use this model, and all results below come from it."
+- **How:** `/api/health` now also returns `model` (the server's `GEMINI_MODEL`, never the key, or null without a key). `modelBadge()` in `format.js` picks the wording:
+  - same model as the results;
+  - different model ("the results below come from …");
+  - no key ("Model calls are disabled on this server").
+- **Why from the server, not from the experiments (your choice a):** after a model switch the badge still tells the truth about new runs.
+- **Tests:** the health field with and without a model; all wording cases.
+- **Checked in a browser:** with the key, and on a server without one.

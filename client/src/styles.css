@@ -67,3 +67,7 @@ table.compact { margin-bottom: 0; }
 .line-added { background: #dafbe1; display: block; }
 .line-removed { background: #ffebe9; display: block; }
 .nowrap { white-space: nowrap; }
+
+.model-badge { display: inline-block; border: 1px solid #d0d7de; border-radius: 6px; padding: 0.4rem 0.8rem; margin: 0.25rem 0 0.5rem; }
+.model-label { font-size: 0.8rem; color: #59636e; text-transform: uppercase; letter-spacing: 0.03em; margin-right: 0.25rem; }
+.model-badge strong { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; background: #ddf4ff; padding: 0.1rem 0.4rem; border-radius: 4px; }

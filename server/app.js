@@ -53,7 +53,8 @@ export function createApp({
 
   app.get('/api/health', (req, res) => {
     try {
-      res.json({ ok: ping(db) });
+      // The model new runs use (its name only, never the key), or null when model calls are off.
+      res.json({ ok: ping(db), model: llm?.model ?? null });
     } catch {
       res.status(503).json({ ok: false, error: 'database unavailable' });
     }
