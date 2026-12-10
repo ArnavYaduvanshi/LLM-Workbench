@@ -3,6 +3,7 @@ import TraceView from './TraceView.jsx';
 import SandboxPage from './SandboxPage.jsx';
 import RunPage from './RunPage.jsx';
 import ExperimentPage from './ExperimentPage.jsx';
+import ComparePage from './ComparePage.jsx';
 import { passRate } from './format.js';
 
 // No router library: a few fixed paths, matched by hand.
@@ -14,6 +15,7 @@ function pageFor(pathname) {
   if (experiment) return <ExperimentPage id={experiment[1]} />;
   if (path === '/sandbox') return <SandboxPage />;
   if (path === '/run') return <RunPage />;
+  if (path === '/compare') return <ComparePage />;
   return <Home />;
 }
 
@@ -49,7 +51,7 @@ function Home() {
     <>
       <p className="meta">Status: {health}</p>
       <p>
-        <a href="/run">Run an experiment</a> · <a href="/sandbox">Sandbox checks</a>
+        <a href="/run">Run an experiment</a> · <a href="/compare">Compare experiments</a> · <a href="/sandbox">Sandbox checks</a>
       </p>
       <h2>Experiments</h2>
       {experiments === null ? (
