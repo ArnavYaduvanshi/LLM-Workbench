@@ -61,11 +61,11 @@ function Home() {
           <thead>
             <tr>
               <th>#</th><th>Setup</th><th>Dataset</th><th>Model</th><th>Status</th>
-              <th title="Passed runs out of scored runs">Pass rate</th>
+              <th title="Passed runs out of scored runs. Runs that failed with an API error are not model results: they are shown separately and not counted here or in the averages">Pass rate</th>
               <th title="Average model turns per run (setup B can use up to 3)">Turns / run</th>
-              <th title="Average tokens (in + out) per scored run">Tokens / run</th>
+              <th title="Average tokens (in + out) per counted run">Tokens / run</th>
               <th title="All tokens spent divided by runs passed: what one success cost">Tokens / solved</th>
-              <th title="Average time the model took per run, without rate-limit waits">Model time / run</th>
+              <th title="Average time of the successful model calls per run, without rate-limit waits or failed calls">Model time / run</th>
               <th>Started</th>
             </tr>
           </thead>
@@ -77,7 +77,10 @@ function Home() {
                 <td>{e.dataset_name}</td>
                 <td>{e.model}</td>
                 <td>{e.status}</td>
-                <td>{passRate(e.passed_count ?? 0, e.scored_count)}</td>
+                <td>
+                  {passRate(e.passed_count ?? 0, e.scored_count)}
+                  {e.api_error_count > 0 && <span className="meta"> · {e.api_error_count} API error(s), not counted</span>}
+                </td>
                 <td>{e.avg_turns === null ? '' : e.avg_turns.toFixed(1)}</td>
                 <td>{e.tokens_per_run === null ? '' : Math.round(e.tokens_per_run)}</td>
                 <td>{e.tokens_per_solved === null ? '' : Math.round(e.tokens_per_solved)}</td>

@@ -9,6 +9,7 @@ import { startServer } from './helpers.js';
 import { createApi, createPacer } from '../client/src/runner/api.js';
 import { runExperiment } from '../client/src/runner/runExperiment.js';
 import { createTracer } from '../client/src/tracing/client.js';
+import { LlmError } from '../server/llm/gemini.js';
 import { DATASET_FILES, importDatasets } from '../server/datasets.js';
 import { importSetups } from '../server/setups.js';
 import { openDb, createExperiment, countExperiments, listExperiments, getExperimentSummary } from '../server/db.js';
@@ -33,8 +34,8 @@ const llm = {
   },
 };
 
-async function recordedExperiment() {
-  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm });
+async function recordedExperiment(model = llm) {
+  const srv = await startServer({ seed: true, seedItems: [1, 2, 3], llm: model });
   const api = createApi({ baseUrl: srv.baseUrl });
   const setup = (await api.listSetups()).find((s) => s.kind === 'single_shot');
   const result = await runExperiment({
@@ -129,6 +130,38 @@ test('dashboard numbers: pass rate, turns, tokens, by task type and category, th
         categories: [{ category: 'bad_format', runs: 1 }],
       });
     }
+  } finally {
+    await srv.close();
+  }
+});
+
+test('an API error is reported apart: not in the pass rate, the averages or model time', async () => {
+  // Item 2's call fails after 150 ms, like a provider outage.
+  const failing = {
+    model: 'fake-model',
+    async complete(args) {
+      if (args.messages[0].text.startsWith(byId(2).input)) {
+        await new Promise((r) => setTimeout(r, 150));
+        throw new LlmError('model call failed: HTTP 503', { status: 502, kind: 'provider' });
+      }
+      return llm.complete(args);
+    },
+  };
+  const { srv, id } = await recordedExperiment(failing);
+  try {
+    const row = listExperiments(srv.db).find((e) => e.id === id);
+    assert.deepEqual(
+      [row.scored_count, row.api_error_count, row.passed_count, row.avg_turns, row.tokens_per_run, row.tokens_per_solved],
+      [2, 1, 2, 1, 15, 15],
+    );
+    const summary = getExperimentSummary(srv.db, id);
+    assert.deepEqual(summary.by_type.map((t) => t.type), ['code_writing', 'extraction']);
+    assert.deepEqual(summary.categories, [{ category: 'api_error', runs: 1 }]);
+    // The failed call took ~150 ms, but it has no successful time, so it adds no model time.
+    const failed = (await srv.request('GET', `/api/experiments/${id}`)).body.traces.find((t) => t.dataset_item_id === 2);
+    assert.equal(failed.category, 'api_error');
+    assert.equal(failed.model_ms, 0);
+    assert.ok(row.avg_model_ms < 100, `avg_model_ms ${row.avg_model_ms}`);
   } finally {
     await srv.close();
   }
