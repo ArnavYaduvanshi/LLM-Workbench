@@ -104,12 +104,12 @@ test('extraction checker accepts a fenced answer but not prose around it', () =>
   assert.equal(checkExtraction('Sure! ```json\n{"a": 1}\n```', expected, rules).category, 'bad_format');
 });
 
-test('item 3 passes with a fenced, differently-cased answer, and fails on a loose time format', async () => {
-  const item = datasets[0].items.find((i) => i.type === 'extraction');
-  const answer = { ...item.expected_json, room: 'juniper', booked_by: 'PRIYA  NAIR' };
+test('item 8 passes with a fenced, differently-cased answer, and fails on a loose time format', async () => {
+  const item = datasets[0].items.find((i) => i.id === 8);
+  const answer = { ...item.expected_json, venue: 'harbour annex', host: 'TOMÁS  FERREIRA' };
   const evaluate = (a) => checkExtraction('```json\n' + JSON.stringify(a) + '\n```', item.expected_json, item.tests);
   assert.equal(evaluate(answer).passed, true);
-  assert.equal(evaluate({ ...answer, start: '2:30pm' }).passed, false);
+  assert.equal(evaluate({ ...answer, start: '1:15pm' }).passed, false);
 });
 
 test('the shape check requires one valid rule per expected key for extraction', () => {

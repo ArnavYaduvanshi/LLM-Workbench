@@ -13,8 +13,8 @@ const fileBlocks = (files) => Object.entries(files).map(([p, s]) => `File: ${p}\
 
 test('code feedback lists only the failing tests with their assertion messages', async () => {
   const bugFix = item('bug_fixing');
-  // Fix only the cancelled-departure bug, so the midnight tests still fail.
-  const half = { 'timetable.js': bugFix.reference_solution['timetable.js'] };
+  // Fix only the addMonths bug, so the tests of the other three bugs still fail.
+  const half = { 'dates.js': bugFix.reference_solution['dates.js'] };
   const result = await gradeReply(bugFix, fileBlocks(half), runInNodeSandbox);
   const text = buildFeedback(bugFix, result);
   const failed = result.results.filter((r) => !r.ok);
@@ -27,12 +27,12 @@ test('code feedback lists only the failing tests with their assertion messages',
 
 test('extraction feedback names wrong fields but never reveals expected values', async () => {
   const extraction = item('extraction');
-  const wrong = { ...extraction.expected_json, room: 'Orchid', start: '14:00', floor: 3 };
+  const wrong = { ...extraction.expected_json, order_id: 'PO-7780', deliver_by: '2025-11-14', floor: 3 };
   const result = await gradeReply(extraction, JSON.stringify(wrong), runInNodeSandbox);
   const text = buildFeedback(extraction, result);
-  assert.match(text, /These fields are wrong: room, start\./);
+  assert.match(text, /These fields are wrong: order_id, deliver_by\./);
   assert.match(text, /keys that were not asked for \(floor\)/);
-  for (const value of ['Juniper', '14:30', '16:00']) assert.ok(!text.includes(value), `leaked ${value}`);
+  for (const value of ['PO-7781', '2025-11-16']) assert.ok(!text.includes(value), `leaked ${value}`);
   // Not even fields the model already got right are echoed back as "expected".
   assert.ok(!/expected/i.test(text));
 });

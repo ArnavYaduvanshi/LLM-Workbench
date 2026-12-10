@@ -45,7 +45,7 @@ test('builds the system prompt and task on the server and returns the reply', as
     assert.ok(system.startsWith('You are a careful assistant'));
     assert.ok(system.endsWith(formatInstructions('bug_fixing')));
     assert.equal(messages.length, 1);
-    assert.match(messages[0].text, /File: clock\.js/);
+    assert.match(messages[0].text, /File: schedule\.js/);
     assert.deepEqual(res.body.prompt, { system, messages });
   });
 });

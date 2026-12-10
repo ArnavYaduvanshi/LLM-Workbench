@@ -5,7 +5,7 @@
     {
       "id": 1,
       "type": "code_writing",
-      "input": "Write a CommonJS module solution.js that exports a function circularRuns(s).\n\ncircularRuns returns the run-length encoding of the string s, where s is treated as a circle: after the last character comes the first one again.\n\n- Each run is a [character, count] pair, for example [\"a\", 3].\n- List the runs in order, starting with the run that contains index 0.\n- If the run at the end of the string continues into the run at the start, they are one run (listed first, with the combined count).\n- If every character is the same, the whole string is one run, for example \"zzzz\" gives [[\"z\", 4]].\n- Characters are compared exactly, so \"a\" and \"A\" are different.\n- An empty string returns [].\n\nExport it with: module.exports = { circularRuns };",
+      "input": "Write a CommonJS module solution.js that exports a function circularRuns(s).\n\ncircularRuns returns the run-length encoding of the string s, where s is treated as a circle: after the last character comes the first one again.\n\n- Each run is a [character, count] pair, for example [\"a\", 3].\n- List the runs in order, starting with the run that contains index 0.\n- If the run at the end of the string continues into the run at the start, they are one run (listed first, with the combined count).\n- If every character is the same, the whole string is one run, for example \"zzzz\" gives [[\"z\", 4]].\n- A character is one Unicode code point, so an emoji such as \"😀\" counts as one character.\n- Characters are compared exactly, so \"a\" and \"A\" are different.\n- An empty string returns [].\n\nExport it with: module.exports = { circularRuns };",
       "starter_files": {
         "solution.js": "function circularRuns(s) {\n  // TODO\n  return [];\n}\n\nmodule.exports = { circularRuns };\n"
       },
@@ -37,6 +37,14 @@
         {
           "name": "comparison is case-sensitive",
           "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('aAa'), [['a', 2], ['A', 1]]);"
+        },
+        {
+          "name": "an emoji counts as one character",
+          "code": "const { circularRuns } = require('./solution.js');\nassert.deepEqual(circularRuns('😀😀a'), [['😀', 2], ['a', 1]]);\nassert.deepEqual(circularRuns('a😀b😀a'), [['a', 2], ['😀', 1], ['b', 1], ['😀', 1]]);"
+        },
+        {
+          "name": "40 more cases",
+          "code": "const { circularRuns } = require('./solution.js');\nconst cases = [[\"A\",[[\"A\",1]]],[\"bbAb😀\",[[\"b\",2],[\"A\",1],[\"b\",1],[\"😀\",1]]],[\"ab\",[[\"a\",1],[\"b\",1]]],[\"b😀baaba\",[[\"b\",1],[\"😀\",1],[\"b\",1],[\"a\",2],[\"b\",1],[\"a\",1]]],[\"A\",[[\"A\",1]]],[\"ab\",[[\"a\",1],[\"b\",1]]],[\"\",[]],[\"ab😀bA\",[[\"a\",1],[\"b\",1],[\"😀\",1],[\"b\",1],[\"A\",1]]],[\"baaababaa\",[[\"b\",1],[\"a\",3],[\"b\",1],[\"a\",1],[\"b\",1],[\"a\",2]]],[\"\",[]],[\"baAbAab😀a\",[[\"b\",1],[\"a\",1],[\"A\",1],[\"b\",1],[\"A\",1],[\"a\",1],[\"b\",1],[\"😀\",1],[\"a\",1]]],[\"b😀\",[[\"b\",1],[\"😀\",1]]],[\"bAaA\",[[\"b\",1],[\"A\",1],[\"a\",1],[\"A\",1]]],[\"bb😀baa\",[[\"b\",2],[\"😀\",1],[\"b\",1],[\"a\",2]]],[\"bba\",[[\"b\",2],[\"a\",1]]],[\"A\",[[\"A\",1]]],[\"A\",[[\"A\",1]]],[\"babAAA\",[[\"b\",1],[\"a\",1],[\"b\",1],[\"A\",3]]],[\"😀\",[[\"😀\",1]]],[\"bbbabbab\",[[\"b\",4],[\"a\",1],[\"b\",2],[\"a\",1]]],[\"AbaaA😀abb\",[[\"A\",1],[\"b\",1],[\"a\",2],[\"A\",1],[\"😀\",1],[\"a\",1],[\"b\",2]]],[\"a😀a😀\",[[\"a\",1],[\"😀\",1],[\"a\",1],[\"😀\",1]]],[\"Abbba\",[[\"A\",1],[\"b\",3],[\"a\",1]]],[\"abAbb\",[[\"a\",1],[\"b\",1],[\"A\",1],[\"b\",2]]],[\"baaba\",[[\"b\",1],[\"a\",2],[\"b\",1],[\"a\",1]]],[\"😀😀\",[[\"😀\",2]]],[\"Aaaaaaa😀\",[[\"A\",1],[\"a\",6],[\"😀\",1]]],[\"AbAA😀Abbb\",[[\"A\",1],[\"b\",1],[\"A\",2],[\"😀\",1],[\"A\",1],[\"b\",3]]],[\"😀bbaAa\",[[\"😀\",1],[\"b\",2],[\"a\",1],[\"A\",1],[\"a\",1]]],[\"\",[]],[\"baAb\",[[\"b\",2],[\"a\",1],[\"A\",1]]],[\"ba\",[[\"b\",1],[\"a\",1]]],[\"Ab\",[[\"A\",1],[\"b\",1]]],[\"\",[]],[\"ba\",[[\"b\",1],[\"a\",1]]],[\"Abba\",[[\"A\",1],[\"b\",2],[\"a\",1]]],[\"bAbb😀😀\",[[\"b\",1],[\"A\",1],[\"b\",2],[\"😀\",2]]],[\"a😀😀A😀b\",[[\"a\",1],[\"😀\",2],[\"A\",1],[\"😀\",1],[\"b\",1]]],[\"ab😀ba\",[[\"a\",2],[\"b\",1],[\"😀\",1],[\"b\",1]]],[\"babab😀\",[[\"b\",1],[\"a\",1],[\"b\",1],[\"a\",1],[\"b\",1],[\"😀\",1]]]];\nfor (const [input, expected] of cases) {\n  const actual = circularRuns(input);\n  assert.deepEqual(actual, expected, 'circularRuns(' + JSON.stringify(input) + '): expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));\n}"
         }
       ],
       "reference_solution": {
@@ -46,92 +54,105 @@
     {
       "id": 2,
       "type": "bug_fixing",
-      "input": "This small project finds the next bus. nextDeparture(departures, now) in timetable.js takes an unsorted list of departure times (\"HH:MM\", 24-hour) and the current time, and returns { time, wait } for the next departure at or after now, where wait is the number of minutes until it leaves.\n\n- A departure at exactly now counts, with wait 0.\n- If no departure is left today, the answer is the first one tomorrow.\n- A departure ending in \"*\" is cancelled and must be ignored.\n- If nothing runs, return null.\n- minutesUntil(from, to) in clock.js is also tested on its own: from and to are minutes after midnight, and it returns how many minutes pass until the clock next shows to (0 to 1439), so minutesUntil(1430, 10) is 20.\n\nSome tests fail. Find and fix the bugs. Keep the same files and the same exports.",
+      "input": "This small project lists the dates of a repeating event. occurrences(rule, from, to) in schedule.js returns the dates (as \"YYYY-MM-DD\" strings) on which the event happens from the date from to the date to, both included, sorted, with each date listed once. rule is { start, unit, every, skipWeekends, count }:\n\n- The event happens on start, then every \"every\" days (unit \"day\") or every \"every\" months (unit \"month\"). every is a whole number of 1 or more and defaults to 1.\n- For months, each date is counted from start (start plus 1 month, start plus 2 months, and so on), not from the date before it, and keeps the day of the month of start. If a month is too short for that day, the date is the last day of that month: a monthly series starting on 31 January gives 28 or 29 February, then 31 March.\n- count, if given, is the most dates the series has, counted from start and before any date is moved. Dates before from still count. Without count, the series goes on.\n- With skipWeekends true, a date that falls on a Saturday or a Sunday moves to the Monday after it. If two dates end up on the same day, that day is listed once. from and to apply to the dates after moving.\n- occurrences must not change the rule object it is given, so calling it twice with the same rule gives the same answer.\n- An unknown unit, or an every that is not a whole number of 1 or more, throws an error.\n\nSome tests fail. Find and fix the bugs. Keep the same files and the same exports.",
       "starter_files": {
-        "clock.js": "// Time helpers on a 24-hour clock.\n\n// \"HH:MM\" -> minutes after midnight (0..1439).\nfunction toMinutes(hhmm) {\n  const [h, m] = hhmm.split(':').map(Number);\n  return h * 60 + m;\n}\n\n// Minutes you wait from `from` until the clock next shows `to` (0..1439).\nfunction minutesUntil(from, to) {\n  return (to - from) % 1440;\n}\n\nmodule.exports = { toMinutes, minutesUntil };\n",
-        "timetable.js": "const { toMinutes, minutesUntil } = require('./clock.js');\n\n// departures: unsorted list of \"HH:MM\" strings. A trailing \"*\" marks a cancelled departure.\n// now: \"HH:MM\".\n// Returns { time, wait } for the next departure at or after `now`, where wait is in\n// minutes. If none is left today, the next one is tomorrow. Returns null if nothing runs.\nfunction nextDeparture(departures, now) {\n  const nowMin = toMinutes(now);\n  let best = null;\n  for (const time of departures) {\n    const wait = minutesUntil(nowMin, toMinutes(time));\n    if (best === null || wait < best.wait) best = { time, wait };\n  }\n  return best;\n}\n\nmodule.exports = { nextDeparture };\n"
+        "dates.js": "// Calendar dates as \"YYYY-MM-DD\" strings. All arithmetic is done in UTC, so the\n// machine's time zone never matters.\n\nfunction parse(date) {\n  const [y, m, d] = date.split('-').map(Number);\n  return { y, m, d };\n}\n\nfunction format(y, m, d) {\n  return [String(y).padStart(4, '0'), String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');\n}\n\nfunction toMs(date) {\n  const { y, m, d } = parse(date);\n  return Date.UTC(y, m - 1, d);\n}\n\nfunction fromMs(ms) {\n  const t = new Date(ms);\n  return format(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());\n}\n\nfunction addDays(date, n) {\n  return fromMs(toMs(date) + n * 86400000);\n}\n\n// Days in month m (1..12) of year y.\nfunction daysInMonth(y, m) {\n  return new Date(Date.UTC(y, m, 0)).getUTCDate();\n}\n\n// n months later.\nfunction addMonths(date, n) {\n  const { y, m, d } = parse(date);\n  return fromMs(Date.UTC(y, m - 1 + n, d));\n}\n\n// 0 = Sunday, 1 = Monday, ..., 6 = Saturday.\nfunction weekday(date) {\n  return new Date(toMs(date)).getUTCDay();\n}\n\n// \"YYYY-MM-DD\" strings sort in date order.\nfunction compareDates(a, b) {\n  return a < b ? -1 : a > b ? 1 : 0;\n}\n\nmodule.exports = { addDays, addMonths, daysInMonth, weekday, compareDates };\n",
+        "rules.js": "// Checks a repeat rule and fills in its defaults.\n// rule: { start: \"YYYY-MM-DD\", unit: \"day\" | \"month\", every?, skipWeekends?, count? }\nfunction normalizeRule(rule) {\n  if (rule.unit !== 'day' && rule.unit !== 'month') throw new Error('unit must be \"day\" or \"month\"');\n  rule.every = rule.every ?? 1;\n  if (!Number.isInteger(rule.every) || rule.every < 1) throw new Error('every must be a whole number of 1 or more');\n  rule.skipWeekends = rule.skipWeekends ?? false;\n  rule.count = rule.count ?? Infinity;\n  return rule;\n}\n\nmodule.exports = { normalizeRule };\n",
+        "series.js": "const { addDays, addMonths, compareDates } = require('./dates.js');\n\n// The dates of a rule before any weekend move: start, then every `every` days or months,\n// up to and including `to`, and at most rule.count of them.\nfunction seriesDates(rule, to) {\n  const dates = [];\n  let date = rule.start;\n  while (dates.length < rule.count && compareDates(date, to) <= 0) {\n    dates.push(date);\n    date = rule.unit === 'day' ? addDays(date, rule.every) : addMonths(date, rule.every);\n  }\n  return dates;\n}\n\nmodule.exports = { seriesDates };\n",
+        "schedule.js": "const { addDays, weekday, compareDates } = require('./dates.js');\nconst { normalizeRule } = require('./rules.js');\nconst { seriesDates } = require('./series.js');\n\n// A date on a Saturday or Sunday moves to the Monday after it.\nfunction moveOffWeekend(date) {\n  const day = weekday(date);\n  if (day === 6 || day === 0) return addDays(date, 1);\n  return date;\n}\n\n// The dates of the event from `from` to `to` (both included), sorted, each listed once.\nfunction occurrences(rule, from, to) {\n  const r = normalizeRule(rule);\n  const moved = seriesDates(r, to).map((date) => (r.skipWeekends ? moveOffWeekend(date) : date));\n  const inRange = moved.filter((date) => compareDates(date, from) >= 0 && compareDates(date, to) <= 0);\n  return [...new Set(inRange)].sort(compareDates);\n}\n\nmodule.exports = { occurrences };\n"
       },
       "tests": [
         {
-          "name": "picks the soonest upcoming departure from an unsorted list",
-          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['07:15', '09:40', '08:05'], '08:00'), { time: '08:05', wait: 5 });"
+          "name": "lists daily dates in the range, both ends included",
+          "code": "const { occurrences } = require('./schedule.js');\nassert.deepEqual(occurrences({ start: '2025-03-03', unit: 'day', every: 2 }, '2025-03-03', '2025-03-11'),\n  ['2025-03-03', '2025-03-05', '2025-03-07', '2025-03-09', '2025-03-11']);"
         },
         {
-          "name": "a bus leaving right now counts, with wait 0",
-          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['08:00', '08:30'], '08:00'), { time: '08:00', wait: 0 });"
+          "name": "a monthly series on the 31st uses the last day of short months",
+          "code": "const { occurrences } = require('./schedule.js');\nassert.deepEqual(occurrences({ start: '2025-01-31', unit: 'month' }, '2025-01-01', '2025-05-31'),\n  ['2025-01-31', '2025-02-28', '2025-03-31', '2025-04-30', '2025-05-31']);"
         },
         {
-          "name": "wraps past midnight to the first bus tomorrow",
-          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['06:00', '23:30'], '23:45'), { time: '06:00', wait: 375 });"
+          "name": "a monthly series counts from start, also in a leap year",
+          "code": "const { occurrences } = require('./schedule.js');\nassert.deepEqual(occurrences({ start: '2024-01-30', unit: 'month' }, '2024-01-01', '2024-03-31'),\n  ['2024-01-30', '2024-02-29', '2024-03-30']);"
         },
         {
-          "name": "a bus that just left means waiting almost a full day",
-          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['05:00'], '05:01'), { time: '05:00', wait: 1439 });"
+          "name": "every 2 months across a new year",
+          "code": "const { occurrences } = require('./schedule.js');\nassert.deepEqual(occurrences({ start: '2025-08-31', unit: 'month', every: 2 }, '2025-08-01', '2026-04-30'),\n  ['2025-08-31', '2025-10-31', '2025-12-31', '2026-02-28', '2026-04-30']);"
         },
         {
-          "name": "skips cancelled departures",
-          "code": "const { nextDeparture } = require('./timetable.js');\nassert.deepEqual(nextDeparture(['08:05*', '08:20'], '08:00'), { time: '08:20', wait: 20 });"
+          "name": "Saturday and Sunday move to Monday, and Monday is listed once",
+          "code": "const { occurrences } = require('./schedule.js');\nassert.deepEqual(occurrences({ start: '2025-03-07', unit: 'day', skipWeekends: true }, '2025-03-07', '2025-03-11'),\n  ['2025-03-07', '2025-03-10', '2025-03-11']);"
         },
         {
-          "name": "returns null when every departure is cancelled",
-          "code": "const { nextDeparture } = require('./timetable.js');\nassert.equal(nextDeparture(['08:05*', '09:00*'], '08:00'), null);"
+          "name": "from and to apply after a date is moved",
+          "code": "const { occurrences } = require('./schedule.js');\nassert.deepEqual(occurrences({ start: '2025-03-01', unit: 'month', skipWeekends: true }, '2025-03-03', '2025-03-31'), ['2025-03-03']);"
         },
         {
-          "name": "returns null for an empty timetable",
-          "code": "const { nextDeparture } = require('./timetable.js');\nassert.equal(nextDeparture([], '12:00'), null);"
+          "name": "count limits the series, counting dates before from",
+          "code": "const { occurrences } = require('./schedule.js');\nassert.deepEqual(occurrences({ start: '2025-03-03', unit: 'day', count: 5 }, '2025-03-05', '2025-03-31'),\n  ['2025-03-05', '2025-03-06', '2025-03-07']);"
         },
         {
-          "name": "minutesUntil counts forward across midnight",
-          "code": "const { minutesUntil } = require('./clock.js');\nassert.equal(minutesUntil(1430, 10), 20);"
+          "name": "does not change the rule it is given",
+          "code": "const { occurrences } = require('./schedule.js');\nconst rule = { start: '2025-01-31', unit: 'month' };\nconst before = JSON.stringify(rule);\nconst first = occurrences(rule, '2025-01-01', '2025-03-31');\nassert.equal(JSON.stringify(rule), before);\nassert.deepEqual(occurrences(rule, '2025-01-01', '2025-03-31'), first);"
+        },
+        {
+          "name": "invalid rules throw",
+          "code": "const { occurrences } = require('./schedule.js');\nlet thrown = 0;\nfor (const rule of [{ start: '2025-01-01', unit: 'week' }, { start: '2025-01-01', unit: 'day', every: 0 }, { start: '2025-01-01', unit: 'day', every: 1.5 }]) {\n  try { occurrences(rule, '2025-01-01', '2025-02-01'); } catch { thrown++; }\n}\nassert.equal(thrown, 3);"
+        },
+        {
+          "name": "30 more cases",
+          "code": "const { occurrences } = require('./schedule.js');\nconst cases = [[{\"start\":\"2026-03-14\",\"unit\":\"day\",\"every\":1,\"skipWeekends\":true,\"count\":1},\"2026-03-06\",\"2026-03-26\",[\"2026-03-16\"]],[{\"start\":\"2026-04-28\",\"unit\":\"month\",\"skipWeekends\":true},\"2026-04-14\",\"2026-07-19\",[\"2026-04-28\",\"2026-05-28\",\"2026-06-29\"]],[{\"start\":\"2026-02-25\",\"unit\":\"day\"},\"2026-02-14\",\"2026-03-03\",[\"2026-02-25\",\"2026-02-26\",\"2026-02-27\",\"2026-02-28\",\"2026-03-01\",\"2026-03-02\",\"2026-03-03\"]],[{\"start\":\"2026-02-09\",\"unit\":\"day\",\"every\":3},\"2026-03-09\",\"2026-03-24\",[\"2026-03-11\",\"2026-03-14\",\"2026-03-17\",\"2026-03-20\",\"2026-03-23\"]],[{\"start\":\"2024-09-16\",\"unit\":\"day\",\"count\":7},\"2024-08-29\",\"2024-09-27\",[\"2024-09-16\",\"2024-09-17\",\"2024-09-18\",\"2024-09-19\",\"2024-09-20\",\"2024-09-21\",\"2024-09-22\"]],[{\"start\":\"2025-07-28\",\"unit\":\"month\",\"skipWeekends\":true,\"count\":7},\"2025-08-03\",\"2026-01-22\",[\"2025-08-28\",\"2025-09-29\",\"2025-10-28\",\"2025-11-28\",\"2025-12-29\"]],[{\"start\":\"2026-08-23\",\"unit\":\"day\"},\"2026-09-17\",\"2026-10-07\",[\"2026-09-17\",\"2026-09-18\",\"2026-09-19\",\"2026-09-20\",\"2026-09-21\",\"2026-09-22\",\"2026-09-23\",\"2026-09-24\",\"2026-09-25\",\"2026-09-26\",\"2026-09-27\",\"2026-09-28\",\"2026-09-29\",\"2026-09-30\",\"2026-10-01\",\"2026-10-02\",\"2026-10-03\",\"2026-10-04\",\"2026-10-05\",\"2026-10-06\",\"2026-10-07\"]],[{\"start\":\"2025-08-26\",\"unit\":\"day\",\"every\":3,\"skipWeekends\":false},\"2025-09-20\",\"2025-09-28\",[\"2025-09-22\",\"2025-09-25\",\"2025-09-28\"]],[{\"start\":\"2024-03-28\",\"unit\":\"month\",\"every\":3,\"count\":5},\"2024-03-28\",\"2024-06-23\",[\"2024-03-28\"]],[{\"start\":\"2024-08-19\",\"unit\":\"day\",\"every\":3,\"skipWeekends\":true,\"count\":5},\"2024-08-17\",\"2024-08-31\",[\"2024-08-19\",\"2024-08-22\",\"2024-08-26\",\"2024-08-28\"]],[{\"start\":\"2025-01-13\",\"unit\":\"month\",\"every\":2,\"skipWeekends\":true},\"2024-12-29\",\"2025-02-05\",[\"2025-01-13\"]],[{\"start\":\"2024-08-12\",\"unit\":\"day\",\"every\":1},\"2024-09-02\",\"2024-09-18\",[\"2024-09-02\",\"2024-09-03\",\"2024-09-04\",\"2024-09-05\",\"2024-09-06\",\"2024-09-07\",\"2024-09-08\",\"2024-09-09\",\"2024-09-10\",\"2024-09-11\",\"2024-09-12\",\"2024-09-13\",\"2024-09-14\",\"2024-09-15\",\"2024-09-16\",\"2024-09-17\",\"2024-09-18\"]],[{\"start\":\"2026-09-28\",\"unit\":\"month\",\"every\":3,\"count\":5},\"2026-11-07\",\"2027-05-12\",[\"2026-12-28\",\"2027-03-28\"]],[{\"start\":\"2025-09-28\",\"unit\":\"month\",\"every\":3,\"skipWeekends\":false},\"2025-11-04\",\"2026-05-17\",[\"2025-12-28\",\"2026-03-28\"]],[{\"start\":\"2024-09-29\",\"unit\":\"month\",\"every\":3,\"skipWeekends\":true},\"2024-09-26\",\"2024-12-09\",[\"2024-09-30\"]],[{\"start\":\"2025-09-30\",\"unit\":\"month\",\"every\":1},\"2025-10-23\",\"2026-02-03\",[\"2025-10-30\",\"2025-11-30\",\"2025-12-30\",\"2026-01-30\"]],[{\"start\":\"2024-10-13\",\"unit\":\"day\",\"every\":1,\"skipWeekends\":true},\"2024-09-25\",\"2024-10-19\",[\"2024-10-14\",\"2024-10-15\",\"2024-10-16\",\"2024-10-17\",\"2024-10-18\"]],[{\"start\":\"2026-10-21\",\"unit\":\"day\",\"every\":1,\"skipWeekends\":true},\"2026-10-13\",\"2026-10-31\",[\"2026-10-21\",\"2026-10-22\",\"2026-10-23\",\"2026-10-26\",\"2026-10-27\",\"2026-10-28\",\"2026-10-29\",\"2026-10-30\"]],[{\"start\":\"2026-10-25\",\"unit\":\"month\",\"count\":8},\"2026-10-27\",\"2027-03-06\",[\"2026-11-25\",\"2026-12-25\",\"2027-01-25\",\"2027-02-25\"]],[{\"start\":\"2025-07-25\",\"unit\":\"day\",\"every\":1,\"skipWeekends\":false,\"count\":8},\"2025-08-16\",\"2025-08-24\",[]],[{\"start\":\"2024-09-28\",\"unit\":\"day\",\"skipWeekends\":true,\"count\":2},\"2024-09-19\",\"2024-09-20\",[]],[{\"start\":\"2026-11-04\",\"unit\":\"month\",\"skipWeekends\":true},\"2026-11-27\",\"2027-02-02\",[\"2026-12-04\",\"2027-01-04\"]],[{\"start\":\"2024-09-14\",\"unit\":\"day\",\"every\":2,\"skipWeekends\":true},\"2024-08-31\",\"2024-09-23\",[\"2024-09-16\",\"2024-09-18\",\"2024-09-20\",\"2024-09-23\"]],[{\"start\":\"2024-09-16\",\"unit\":\"day\",\"every\":1,\"skipWeekends\":true,\"count\":2},\"2024-10-25\",\"2024-10-29\",[]],[{\"start\":\"2024-04-01\",\"unit\":\"month\",\"every\":3,\"skipWeekends\":true,\"count\":7},\"2024-05-10\",\"2024-08-21\",[\"2024-07-01\"]],[{\"start\":\"2025-07-29\",\"unit\":\"month\",\"every\":2},\"2025-08-22\",\"2025-12-28\",[\"2025-09-29\",\"2025-11-29\"]],[{\"start\":\"2025-10-17\",\"unit\":\"day\",\"every\":2,\"skipWeekends\":true,\"count\":7},\"2025-10-08\",\"2025-10-11\",[]],[{\"start\":\"2026-08-29\",\"unit\":\"month\",\"every\":2,\"skipWeekends\":false,\"count\":2},\"2026-08-16\",\"2026-10-13\",[\"2026-08-29\"]],[{\"start\":\"2024-01-01\",\"unit\":\"month\",\"skipWeekends\":false},\"2023-12-24\",\"2024-04-24\",[\"2024-01-01\",\"2024-02-01\",\"2024-03-01\",\"2024-04-01\"]],[{\"start\":\"2026-04-30\",\"unit\":\"month\",\"every\":4},\"2026-04-29\",\"2026-05-19\",[\"2026-04-30\"]]];\nfor (const [rule, from, to, expected] of cases) {\n  const actual = occurrences({ ...rule }, from, to);\n  assert.deepEqual(actual, expected, 'occurrences(' + JSON.stringify(rule) + ', ' + JSON.stringify(from) + ', ' + JSON.stringify(to) + '): expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));\n}"
         }
       ],
       "reference_solution": {
-        "clock.js": "// Time helpers on a 24-hour clock.\n\n// \"HH:MM\" -> minutes after midnight (0..1439).\nfunction toMinutes(hhmm) {\n  const [h, m] = hhmm.split(':').map(Number);\n  return h * 60 + m;\n}\n\n// Minutes you wait from `from` until the clock next shows `to` (0..1439).\nfunction minutesUntil(from, to) {\n  return (((to - from) % 1440) + 1440) % 1440;\n}\n\nmodule.exports = { toMinutes, minutesUntil };\n",
-        "timetable.js": "const { toMinutes, minutesUntil } = require('./clock.js');\n\n// departures: unsorted list of \"HH:MM\" strings. A trailing \"*\" marks a cancelled departure.\n// now: \"HH:MM\".\n// Returns { time, wait } for the next departure at or after `now`, where wait is in\n// minutes. If none is left today, the next one is tomorrow. Returns null if nothing runs.\nfunction nextDeparture(departures, now) {\n  const nowMin = toMinutes(now);\n  let best = null;\n  for (const time of departures) {\n    if (time.endsWith('*')) continue;\n    const wait = minutesUntil(nowMin, toMinutes(time));\n    if (best === null || wait < best.wait) best = { time, wait };\n  }\n  return best;\n}\n\nmodule.exports = { nextDeparture };\n"
+        "dates.js": "// Calendar dates as \"YYYY-MM-DD\" strings. All arithmetic is done in UTC, so the\n// machine's time zone never matters.\n\nfunction parse(date) {\n  const [y, m, d] = date.split('-').map(Number);\n  return { y, m, d };\n}\n\nfunction format(y, m, d) {\n  return [String(y).padStart(4, '0'), String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');\n}\n\nfunction toMs(date) {\n  const { y, m, d } = parse(date);\n  return Date.UTC(y, m - 1, d);\n}\n\nfunction fromMs(ms) {\n  const t = new Date(ms);\n  return format(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());\n}\n\nfunction addDays(date, n) {\n  return fromMs(toMs(date) + n * 86400000);\n}\n\n// Days in month m (1..12) of year y.\nfunction daysInMonth(y, m) {\n  return new Date(Date.UTC(y, m, 0)).getUTCDate();\n}\n\n// n months later. A day the target month does not have becomes its last day.\nfunction addMonths(date, n) {\n  const { y, m, d } = parse(date);\n  const index = y * 12 + (m - 1) + n;\n  const year = Math.floor(index / 12);\n  const month = (index % 12) + 1;\n  return format(year, month, Math.min(d, daysInMonth(year, month)));\n}\n\n// 0 = Sunday, 1 = Monday, ..., 6 = Saturday.\nfunction weekday(date) {\n  return new Date(toMs(date)).getUTCDay();\n}\n\n// \"YYYY-MM-DD\" strings sort in date order.\nfunction compareDates(a, b) {\n  return a < b ? -1 : a > b ? 1 : 0;\n}\n\nmodule.exports = { addDays, addMonths, daysInMonth, weekday, compareDates };\n",
+        "rules.js": "// Checks a repeat rule and fills in its defaults. Returns a new object.\n// rule: { start: \"YYYY-MM-DD\", unit: \"day\" | \"month\", every?, skipWeekends?, count? }\nfunction normalizeRule(rule) {\n  if (rule.unit !== 'day' && rule.unit !== 'month') throw new Error('unit must be \"day\" or \"month\"');\n  const every = rule.every ?? 1;\n  if (!Number.isInteger(every) || every < 1) throw new Error('every must be a whole number of 1 or more');\n  return {\n    start: rule.start,\n    unit: rule.unit,\n    every,\n    skipWeekends: rule.skipWeekends ?? false,\n    count: rule.count ?? Infinity,\n  };\n}\n\nmodule.exports = { normalizeRule };\n",
+        "series.js": "const { addDays, addMonths, compareDates } = require('./dates.js');\n\n// The dates of a rule before any weekend move: start, start + every, start + 2 x every, ...\n// up to and including `to`, and at most rule.count of them. Each date is counted from the\n// start, so a monthly series on the 31st comes back to the 31st after a short month.\nfunction seriesDates(rule, to) {\n  const dates = [];\n  for (let k = 0; dates.length < rule.count; k++) {\n    const date = rule.unit === 'day' ? addDays(rule.start, k * rule.every) : addMonths(rule.start, k * rule.every);\n    if (compareDates(date, to) > 0) break;\n    dates.push(date);\n  }\n  return dates;\n}\n\nmodule.exports = { seriesDates };\n",
+        "schedule.js": "const { addDays, weekday, compareDates } = require('./dates.js');\nconst { normalizeRule } = require('./rules.js');\nconst { seriesDates } = require('./series.js');\n\n// A date on a Saturday or Sunday moves to the Monday after it.\nfunction moveOffWeekend(date) {\n  const day = weekday(date);\n  if (day === 6) return addDays(date, 2);\n  if (day === 0) return addDays(date, 1);\n  return date;\n}\n\n// The dates of the event from `from` to `to` (both included), sorted, each listed once.\nfunction occurrences(rule, from, to) {\n  const r = normalizeRule(rule);\n  const moved = seriesDates(r, to).map((date) => (r.skipWeekends ? moveOffWeekend(date) : date));\n  const inRange = moved.filter((date) => compareDates(date, from) >= 0 && compareDates(date, to) <= 0);\n  return [...new Set(inRange)].sort(compareDates);\n}\n\nmodule.exports = { occurrences };\n"
       }
     },
     {
       "id": 3,
       "type": "extraction",
-      "input": "Read the email thread below and return only a JSON object with exactly these keys:\n- room: the room name only, without the floor\n- date: the meeting date as YYYY-MM-DD\n- start, end: 24-hour times as HH:MM\n- attendees: the number of people, as a number\n- booked_by: the name of the person who asked for the booking, as written in the From line, without the email address\n\nWhen messages disagree, the most recent message wins.\n\nFrom: Priya Nair <priya.nair@example.org>\nSent: Mon 3 Mar 2025 09:12\nSubject: RE: RE: room for the quarterly review\n\nScratch the room I asked for below, Orchid is being repainted that week.\nJuniper is free, so let's take that instead. Same day, but move the whole\nmeeting half an hour later. Also, Dev's team is joining, so we're 14 now.\n\n-----Original message-----\nFrom: Priya Nair <priya.nair@example.org>\nSent: Fri 28 Feb 2025 16:40\nSubject: RE: room for the quarterly review\n\nCould we get Orchid (3rd floor) on Wednesday 5 March, 2pm till 3:30pm?\nWe'll be 11 people. Please put the booking under my name.\n\n-----Original message-----\nFrom: Facilities Desk <rooms@example.org>\nSent: Fri 28 Feb 2025 11:02\nSubject: room for the quarterly review\n\nHi all, reply with the room, date, time and headcount for your quarterly review by Monday.",
+      "input": "Read the email thread below and return only a JSON object with exactly these keys:\n- order_id: the purchase order number as written (for example \"PO-1234\")\n- lines: the final order lines, as a list of { \"sku\", \"qty\", \"unit_price\" } objects. Keep them in the order the lines were first listed in the purchase order; a line that replaces another takes its place, and cancelled lines are left out. qty is a number, and unit_price is the price per unit in euros, as a number, that applies to the final quantity.\n- total: the sum of qty × unit_price over the final lines, in euros, as a number\n- deliver_by: the latest delivery date the buyer asked for, as YYYY-MM-DD\n\nMessages are listed newest first. When messages disagree, the most recent one wins.\n\nFrom: Mira Jansen <m.jansen@brightline.example>\nSent: Thu 6 Nov 2025 09:20\nSubject: RE: RE: RE: PO-7781\n\nOne last change, sorry: please drop the screws completely, we found two boxes in our own stock. Everything else as agreed. And since we lost a few days, delivery within 10 days of this message is fine.\n\nFrom: Mira Jansen <m.jansen@brightline.example>\nSent: Tue 4 Nov 2025 16:05\nSubject: RE: RE: PO-7781\n\nThanks Lukas. Yes, please replace the B-220 with the B-221, same quantity. And we'll take you up on the clip offer: make it 20 clips instead of 12. Delivery by 12 November please.\n\nFrom: Lukas Brandt <sales@kessler-vogt.example>\nSent: Tue 4 Nov 2025 11:42\nSubject: RE: PO-7781\n\nHello Mira, the B-220 wall bracket is discontinued. We can offer the B-221 (same size, stronger) at 19,50 € per piece instead. Also, the A-100 cable clips drop to 3,20 € per piece if you order 20 or more.\n\nFrom: Mira Jansen <m.jansen@brightline.example>\nSent: Mon 3 Nov 2025 14:10\nSubject: PO-7781\n\nPlease confirm our purchase order PO-7781:\n  A-100  cable clips           12 pcs  at 3,50 €\n  B-220  wall bracket           4 pcs  at 18,00 €\n  C-015  screws, box of 200    30 pcs  at 2,20 €\nDelivery by 10 November please.",
       "starter_files": {
-        "answer.json": "{\"room\":\"Orchid\",\"date\":\"2025-03-05\",\"start\":\"14:00\",\"end\":\"15:30\",\"attendees\":11,\"booked_by\":\"Priya Nair\"}"
+        "answer.json": "{\"order_id\":\"PO-7781\",\"lines\":[{\"sku\":\"A-100\",\"qty\":20,\"unit_price\":3.5},{\"sku\":\"B-221\",\"qty\":4,\"unit_price\":19.5}],\"total\":148,\"deliver_by\":\"2025-11-12\"}"
       },
       "tests": [
         {
-          "field": "room",
-          "match": "text"
-        },
-        {
-          "field": "date",
+          "field": "order_id",
           "match": "exact"
         },
         {
-          "field": "start",
+          "field": "lines",
           "match": "exact"
         },
         {
-          "field": "end",
+          "field": "total",
           "match": "exact"
         },
         {
-          "field": "attendees",
+          "field": "deliver_by",
           "match": "exact"
-        },
-        {
-          "field": "booked_by",
-          "match": "text"
         }
       ],
       "expected_json": {
-        "room": "Juniper",
-        "date": "2025-03-05",
-        "start": "14:30",
-        "end": "16:00",
-        "attendees": 14,
-        "booked_by": "Priya Nair"
+        "order_id": "PO-7781",
+        "lines": [
+          {
+            "sku": "A-100",
+            "qty": 20,
+            "unit_price": 3.2
+          },
+          {
+            "sku": "B-221",
+            "qty": 4,
+            "unit_price": 19.5
+          }
+        ],
+        "total": 142,
+        "deliver_by": "2025-11-16"
       },
-      "reference_solution": "{\"room\":\"Juniper\",\"date\":\"2025-03-05\",\"start\":\"14:30\",\"end\":\"16:00\",\"attendees\":14,\"booked_by\":\"Priya Nair\"}"
+      "reference_solution": "{\"order_id\":\"PO-7781\",\"lines\":[{\"sku\":\"A-100\",\"qty\":20,\"unit_price\":3.2},{\"sku\":\"B-221\",\"qty\":4,\"unit_price\":19.5}],\"total\":142,\"deliver_by\":\"2025-11-16\"}"
     },
     {
       "id": 4,
@@ -176,6 +197,10 @@
         {
           "name": "an empty text is one empty line",
           "code": "const { wrapText } = require('./solution.js');\nassert.deepEqual(wrapText('', 5), ['']);"
+        },
+        {
+          "name": "40 more cases",
+          "code": "const { wrapText } = require('./solution.js');\nconst cases = [[\"ac   bbbeaeb  dcddbcc ced bbdadebe\\nbded\",5,[\"ac\",\"bbbea\",\"eb\",\"dcddb\",\"cc\",\"ced\",\"bbdad\",\"ebe\",\"bded\"]],[\"caccec eedd\\naabec aacbeaa \\nbccea\\n\\n\",10,[\"caccec\",\"eedd\",\"aabec\",\"aacbeaa\",\"bccea\",\"\",\"\"]],[\"ab e cd adac dae\",6,[\"ab e\",\"cd\",\"adac\",\"dae\"]],[\"dbeceaaac\\n\\nebbcd\\naacccbd\\n\\ndbcecac \\nedaeedc  d   \",4,[\"dbec\",\"eaaa\",\"c\",\"\",\"ebbc\",\"d\",\"aacc\",\"cbd\",\"\",\"dbce\",\"cac\",\"edae\",\"edc\",\"d\"]],[\" eeeee\\n\\ndbae \\neecbdd\\ndcccccbbc\\n\\n\",9,[\"eeeee\",\"\",\"dbae\",\"eecbdd\",\"dcccccbbc\",\"\",\"\"]],[\"cdcaebb aeaec ebbcaea cadd  bbcdb\\n\\nbedceb \",9,[\"cdcaebb\",\"aeaec\",\"ebbcaea\",\"cadd\",\"bbcdb\",\"\",\"bedceb\"]],[\"\",10,[\"\"]],[\"  dacbdd  dcab   dca \\nb\",8,[\"dacbdd\",\"dcab dca\",\"b\"]],[\"adbabcb\\n\\necebebabc  beddcdbe   bdacdb\\ncecdeedd\",10,[\"adbabcb\",\"\",\"ecebebabc\",\"beddcdbe\",\"bdacdb\",\"cecdeedd\"]],[\" aabddc\\nc\",2,[\"aa\",\"bd\",\"dc\",\"c\"]],[\"db cabdcbbda  bbaecec\",8,[\"db\",\"cabdcbbd\",\"a\",\"bbaecec\"]],[\"  eeacbeeb  ddceaaa adb   eed beeaceee \\nedacb\",6,[\"eeacbe\",\"eb\",\"ddceaa\",\"a adb\",\"eed\",\"beeace\",\"ee\",\"edacb\"]],[\"  baccbd \\nae caed   ad \\ncaacada adadbbeba\",1,[\"b\",\"a\",\"c\",\"c\",\"b\",\"d\",\"a\",\"e\",\"c\",\"a\",\"e\",\"d\",\"a\",\"d\",\"c\",\"a\",\"a\",\"c\",\"a\",\"d\",\"a\",\"a\",\"d\",\"a\",\"d\",\"b\",\"b\",\"e\",\"b\",\"a\"]],[\"e \\nbbeeaee \",9,[\"e\",\"bbeeaee\"]],[\" \",1,[\"\"]],[\"cba ccb   bb \\nadccc\\n\\ncaeedaec\",8,[\"cba ccb\",\"bb\",\"adccc\",\"\",\"caeedaec\"]],[\"ea\",4,[\"ea\"]],[\"\",9,[\"\"]],[\"adbee   \",6,[\"adbee\"]],[\"\",3,[\"\"]],[\"abeccbccb \\ncbcebbbaa\\neea aadbcedae  abddc\",1,[\"a\",\"b\",\"e\",\"c\",\"c\",\"b\",\"c\",\"c\",\"b\",\"c\",\"b\",\"c\",\"e\",\"b\",\"b\",\"b\",\"a\",\"a\",\"e\",\"e\",\"a\",\"a\",\"a\",\"d\",\"b\",\"c\",\"e\",\"d\",\"a\",\"e\",\"a\",\"b\",\"d\",\"d\",\"c\"]],[\"ccadb aad   d   \",9,[\"ccadb aad\",\"d\"]],[\" dceeebbd\",1,[\"d\",\"c\",\"e\",\"e\",\"e\",\"b\",\"b\",\"d\"]],[\"\",4,[\"\"]],[\"  aae \",2,[\"aa\",\"e\"]],[\"aadddedd \\necaac   cabccbe ec\\n\",7,[\"aaddded\",\"d\",\"ecaac\",\"cabccbe\",\"ec\",\"\"]],[\"daccaded\\ncacbebac   cede cdba adaa\",3,[\"dac\",\"cad\",\"ed\",\"cac\",\"beb\",\"ac\",\"ced\",\"e\",\"cdb\",\"a\",\"ada\",\"a\"]],[\"dbb\\nebdcdeedd\",6,[\"dbb\",\"ebdcde\",\"edd\"]],[\"cbdebaeba edc \\ndec\\n\\neaede\\nbde\",1,[\"c\",\"b\",\"d\",\"e\",\"b\",\"a\",\"e\",\"b\",\"a\",\"e\",\"d\",\"c\",\"d\",\"e\",\"c\",\"\",\"e\",\"a\",\"e\",\"d\",\"e\",\"b\",\"d\",\"e\"]],[\"ecaaadde aedcabd\\n\\ncd\",1,[\"e\",\"c\",\"a\",\"a\",\"a\",\"d\",\"d\",\"e\",\"a\",\"e\",\"d\",\"c\",\"a\",\"b\",\"d\",\"\",\"c\",\"d\"]],[\"bbe   daeeecbc\\n\\nb \\n\",7,[\"bbe\",\"daeeecb\",\"c\",\"\",\"b\",\"\"]],[\" da bceaad  \",10,[\"da bceaad\"]],[\"  ceeadc dbe   bdb\",4,[\"ceea\",\"dc\",\"dbe\",\"bdb\"]],[\"\",1,[\"\"]],[\"\",3,[\"\"]],[\"\",4,[\"\"]],[\"\",6,[\"\"]],[\"cbdceedb\\n\\ndeaedcb aee \",1,[\"c\",\"b\",\"d\",\"c\",\"e\",\"e\",\"d\",\"b\",\"\",\"d\",\"e\",\"a\",\"e\",\"d\",\"c\",\"b\",\"a\",\"e\",\"e\"]],[\"  cdcbaedee\\n\\ned  bea  ebebee\",4,[\"cdcb\",\"aede\",\"e\",\"\",\"ed\",\"bea\",\"ebeb\",\"ee\"]],[\"badcce\\ncbaddbbee\",8,[\"badcce\",\"cbaddbbe\",\"e\"]]];\nfor (const [text, width, expected] of cases) {\n  const actual = wrapText(text, width);\n  assert.deepEqual(actual, expected, 'wrapText(' + JSON.stringify(text) + ', ' + width + '): expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));\n}"
         }
       ],
       "reference_solution": {
@@ -185,54 +210,54 @@
     {
       "id": 5,
       "type": "code_writing",
-      "input": "Write a CommonJS module solution.js that exports a function compareVersions(a, b).\n\ncompareVersions returns -1 if version a comes before b, 1 if it comes after, and 0 if they are equal. Our versions follow these house rules (they are not exactly semver):\n\n- A version may start with \"v\" or \"V\", which is ignored.\n- The main part is 1 to 4 whole numbers separated by dots, for example \"2\", \"1.4\" or \"1.2.3.4\". Missing parts count as 0, so \"1.2\" equals \"1.2.0\". Parts compare as numbers, so \"1.10\" comes after \"1.9\", and leading zeros do not matter (\"1.02\" equals \"1.2\").\n- Compare the main parts first. The pre-release only matters when the main parts are equal.\n- After the main part there may be a pre-release: \"-\" followed by identifiers separated by dots, for example \"1.0.0-beta.2\". A version with a pre-release comes before the same main version without one.\n- Two pre-releases compare identifier by identifier from the left. Identifiers made only of digits compare as numbers. Other identifiers compare alphabetically ignoring case (compare their lowercase forms). A digits-only identifier comes before any other identifier. If all shared identifiers are equal, the pre-release with fewer identifiers comes first (\"alpha\" before \"alpha.1\").\n- Anything after a \"+\" is build information and is ignored, so \"1.0.0+build.5\" equals \"1.0.0\".\n\nExport it with: module.exports = { compareVersions };",
+      "input": "Write a CommonJS module solution.js that exports a function parseCsv(text).\n\nparseCsv reads text in our own CSV dialect and returns its rows: an array of rows, where each row is an array of field strings. The rules:\n\n- Fields are separated by \";\" (a semicolon, not a comma). A row ends at a line break, which is either \"\\n\" or \"\\r\\n\". A \"\\r\" that is not followed by \"\\n\" is an ordinary character.\n- A field is quoted when its first character is a double quote (\"). A quoted field ends at the next quote that is not doubled. Inside it, \";\" and line breaks (including \"\\r\\n\") are part of the value, and two quotes in a row (\"\") stand for one quote. The surrounding quotes are not part of the value.\n- A quote anywhere else is an ordinary character, so ab\"c is the value ab\"c. Fields are not trimmed: spaces are kept, and a field that starts with a space is not quoted.\n- Right after the closing quote of a quoted field there must be a \";\", a line break or the end of the text. Anything else is an error, and so is a quoted field that is never closed: throw an Error whose message starts with \"bad quote\".\n- An empty field is \"\": \"a;;b\" gives [\"a\", \"\", \"b\"], and \"a;\" gives [\"a\", \"\"]. Rows may have different numbers of fields.\n- Every line break ends a row. A line break at the very end of the text does not start another row, so \"a\\nb\\n\" has two rows. An empty line in the middle is a row with one empty field: \"a\\n\\nb\" gives [[\"a\"], [\"\"], [\"b\"]]. An empty text gives [].\n\nExport it with: module.exports = { parseCsv };",
       "starter_files": {
-        "solution.js": "function compareVersions(a, b) {\n  // TODO\n  return 0;\n}\n\nmodule.exports = { compareVersions };\n"
+        "solution.js": "function parseCsv(text) {\n  // TODO\n  return [];\n}\n\nmodule.exports = { parseCsv };\n"
       },
       "tests": [
         {
-          "name": "main parts compare as numbers, not text",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.10.0', '1.9.0'), 1);\nassert.equal(compareVersions('1.9', '1.10'), -1);"
+          "name": "splits fields on semicolons and rows on line breaks",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('a;b\\nc;d'), [['a', 'b'], ['c', 'd']]);"
         },
         {
-          "name": "missing parts count as zero",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.2', '1.2.0'), 0);\nassert.equal(compareVersions('1.2.0.1', '1.2'), 1);"
+          "name": "accepts \\r\\n line breaks; a lone \\r is an ordinary character",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('a;b\\r\\nc'), [['a', 'b'], ['c']]);\nassert.deepEqual(parseCsv('a\\rb;c'), [['a\\rb', 'c']]);"
         },
         {
-          "name": "a leading v and leading zeros are ignored",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('v1.02', '1.2'), 0);\nassert.equal(compareVersions('V2', 'v1.9.9'), 1);"
+          "name": "keeps empty fields",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('a;;b;'), [['a', '', 'b', '']]);\nassert.deepEqual(parseCsv(';'), [['', '']]);"
         },
         {
-          "name": "a pre-release comes before its release",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0.0-rc.1', '1.0.0'), -1);\nassert.equal(compareVersions('1.0.0', '1.0.0-rc.1'), 1);"
+          "name": "quoted fields keep semicolons and line breaks",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('\"a;b\";\"line1\\nline2\"'), [['a;b', 'line1\\nline2']]);\nassert.deepEqual(parseCsv('\"x\\r\\ny\"'), [['x\\r\\ny']]);"
         },
         {
-          "name": "the main part decides before the pre-release does",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0.1-alpha', '1.0.0'), 1);"
+          "name": "two quotes inside a quoted field stand for one",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('\"say \"\"hi\"\"\";\"\"'), [['say \"hi\"', '']]);"
         },
         {
-          "name": "digits-only pre-release identifiers compare as numbers",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-beta.10', '1.0-beta.2'), 1);"
+          "name": "a quote is special only as the first character; spaces are kept",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('ab\"c; \"d\" '), [['ab\"c', ' \"d\" ']]);"
         },
         {
-          "name": "a digits-only identifier comes before a text one",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-1', '1.0-alpha'), -1);"
+          "name": "a line break at the end adds no row; an empty middle line is a row",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('a\\nb\\n'), [['a'], ['b']]);\nassert.deepEqual(parseCsv('a\\n\\nb'), [['a'], [''], ['b']]);\nassert.deepEqual(parseCsv(''), []);"
         },
         {
-          "name": "a shorter pre-release comes first when the rest is equal",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-alpha', '1.0-alpha.1'), -1);"
+          "name": "rows may have different numbers of fields",
+          "code": "const { parseCsv } = require('./solution.js');\nassert.deepEqual(parseCsv('a\\nb;c;d'), [['a'], ['b', 'c', 'd']]);"
         },
         {
-          "name": "text identifiers ignore case",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0-RC.1', '1.0-rc.1'), 0);\nassert.equal(compareVersions('1.0-Beta', '1.0-alpha'), 1);"
+          "name": "a bad quote throws",
+          "code": "const { parseCsv } = require('./solution.js');\nfor (const text of ['\"abc', '\"ab\"c;d', 'x;\"y\"z', '\"a\"\"']) {\n  let message = null;\n  try { parseCsv(text); } catch (err) { message = String(err && err.message); }\n  assert.ok(message !== null && message.startsWith('bad quote'), 'parseCsv(' + JSON.stringify(text) + ') should throw \"bad quote...\", got ' + (message === null ? 'no error' : JSON.stringify(message)));\n}"
         },
         {
-          "name": "build information is ignored",
-          "code": "const { compareVersions } = require('./solution.js');\nassert.equal(compareVersions('1.0.0+build.9', '1.0.0+build.1'), 0);\nassert.equal(compareVersions('2.0.0-rc.1+x', '2.0.0-rc.1'), 0);"
+          "name": "50 more cases",
+          "code": "const { parseCsv } = require('./solution.js');\nconst cases = [[\"\\\"a;b\\\";;y \",[[\"a;b\",\"\",\"y \"]]],[\"\\\"x\\r\\ny\\\"\\nb c;\\\"a;b\\\";\\nab\\\"c\\r\\n\",[[\"x\\r\\ny\"],[\"b c\",\"a;b\",\"\"],[\"ab\\\"c\"]]],[\";\\\"\\\"\\ra\\r\",{\"error\":\"bad quote\"}],[\";y ;z\\rq\",[[\"\",\"y \",\"z\\rq\"]]],[\"ab\\\"c\",[[\"ab\\\"c\"]]],[\" ba ; \\n;\",[[\" ba \",\" \"],[\"\",\"\"]]],[\"\\\"say \\\"\\\"hi\\\"\\\"\\\";\\r\\n\",[[\"say \\\"hi\\\"\",\"\"]]],[\" x;y ;\\r\\n\",[[\" x\",\"y \",\"\"]]],[\"a\",[[\"a\"]]],[\";;\\\"a;b\\\"\",[[\"\",\"\",\"a;b\"]]],[\"\\\" sp \\\";;a\\r\\n\\\"x\\r\\ny\\\"\\r\\n\\\" sp \\\"\",[[\" sp \",\"\",\"a\"],[\"x\\r\\ny\"],[\" sp \"]]],[\"\",[]],[\"ab\\\"c;;\\\"line\\nnext\\\"\\r\\n\",[[\"ab\\\"c\",\"\",\"line\\nnext\"]]],[\"ab\\\"c;\\\" sp \\\"\\r\\n\\\"x\\r\\ny\\\";z\\rq\",[[\"ab\\\"c\",\" sp \"],[\"x\\r\\ny\",\"z\\rq\"]]],[\"\\r;;b\\r\",[[\"\\r\",\"\",\"b\\r\"]]],[\"\",[]],[\"ab\\\"c;b c;\\r\\n\\r\\n\\\" sp \\\";ab\\\"c; x\",[[\"ab\\\"c\",\"b c\",\"\"],[\"\"],[\" sp \",\"ab\\\"c\",\" x\"]]],[\" \\\"\\\"b\\r\\n\",[[\" \\\"\\\"b\"]]],[\"\\n\\nz\\rq; x\\r\\n\",[[\"\"],[\"\"],[\"z\\rq\",\" x\"]]],[\"b c;y ;\\n;b c\",[[\"b c\",\"y \",\"\"],[\"\",\"b c\"]]],[\"\\n\",[[\"\"]]],[\"\\\"a;b\\\"\",[[\"a;b\"]]],[\"\\\"say \\\"\\\"hi\\\"\\\"\\\";a\\n x;y \",[[\"say \\\"hi\\\"\",\"a\"],[\" x\",\"y \"]]],[\"ab \\\"a\\r\",[[\"ab \\\"a\\r\"]]],[\"z\\rq;;z\\rq\\n\\\"a;b\\\";y ;y \",[[\"z\\rq\",\"\",\"z\\rq\"],[\"a;b\",\"y \",\"y \"]]],[\"y \\r\\n x;\",[[\"y \"],[\" x\",\"\"]]],[\"\\r\\na \\n\\\"; \",{\"error\":\"bad quote\"}],[\"ab\\\"c; x\",[[\"ab\\\"c\",\" x\"]]],[\"ab\\\"c;b c;\\\"\\\"\",[[\"ab\\\"c\",\"b c\",\"\"]]],[\"ab\\\";a \\ra\",[[\"ab\\\"\",\"a \\ra\"]]],[\" x;ab\\\"c\",[[\" x\",\"ab\\\"c\"]]],[\"ab\\\"c;;a\",[[\"ab\\\"c\",\"\",\"a\"]]],[\"\\r \",[[\"\\r \"]]],[\"\\r\\n\",[[\"\"]]],[\"\\\"say \\\"\\\"hi\\\"\\\"\\\"\\r\\n\",[[\"say \\\"hi\\\"\"]]],[\"\\n\",[[\"\"]]],[\";y \\r\\n x;ab\\\"c;y \",[[\"\",\"y \"],[\" x\",\"ab\\\"c\",\"y \"]]],[\"a\\r\\ny ;a\\r\\nz\\rq\",[[\"a\"],[\"y \",\"a\"],[\"z\\rq\"]]],[\";\\r b;\\nb\",[[\"\",\"\\r b\",\"\"],[\"b\"]]],[\"a\",[[\"a\"]]],[\"\\\" sp \\\";\\n;z\\rq\\n\",[[\" sp \",\"\"],[\"\",\"z\\rq\"]]],[\" \\raab\\r\\n;\",[[\" \\raab\"],[\"\",\"\"]]],[\"\\\" sp \\\"\",[[\" sp \"]]],[\" x\\r\\n\",[[\" x\"]]],[\"b\",[[\"b\"]]],[\"ab\\\"c;z\\rq\\r\\n;b c\",[[\"ab\\\"c\",\"z\\rq\"],[\"\",\"b c\"]]],[\"\\\"a;b\\\";;\\r\\n\\r\\na;ab\\\"c;ab\\\"c\",[[\"a;b\",\"\",\"\"],[\"\"],[\"a\",\"ab\\\"c\",\"ab\\\"c\"]]],[\"\",[]],[\"z\\rq;\\\"a;b\\\"\\r\\nz\\rq;\",[[\"z\\rq\",\"a;b\"],[\"z\\rq\",\"\"]]],[\"a;\\r\\n;ab\\\"c\\r\\n\\\"x\\r\\ny\\\"\\n\",[[\"a\",\"\"],[\"\",\"ab\\\"c\"],[\"x\\r\\ny\"]]]];\nfor (const [text, expected] of cases) {\n  let actual;\n  try { actual = parseCsv(text); } catch (err) { actual = String(err && err.message).startsWith('bad quote') ? { error: 'bad quote' } : { error: String(err && err.message) }; }\n  assert.deepEqual(actual, expected, 'parseCsv(' + JSON.stringify(text) + '): expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));\n}"
         }
       ],
       "reference_solution": {
-        "solution.js": "function parse(version) {\n  let s = version;\n  if (s[0] === 'v' || s[0] === 'V') s = s.slice(1);\n  const plus = s.indexOf('+');\n  if (plus !== -1) s = s.slice(0, plus);\n  const dash = s.indexOf('-');\n  const main = (dash === -1 ? s : s.slice(0, dash)).split('.').map(Number);\n  const pre = dash === -1 ? [] : s.slice(dash + 1).split('.');\n  return { main, pre };\n}\n\nfunction sign(x, y) {\n  return x < y ? -1 : x > y ? 1 : 0;\n}\n\nfunction compareIdentifiers(x, y) {\n  const xNum = /^[0-9]+$/.test(x);\n  const yNum = /^[0-9]+$/.test(y);\n  if (xNum && yNum) return sign(Number(x), Number(y));\n  if (xNum) return -1;\n  if (yNum) return 1;\n  return sign(x.toLowerCase(), y.toLowerCase());\n}\n\nfunction compareVersions(a, b) {\n  const x = parse(a);\n  const y = parse(b);\n  for (let i = 0; i < 4; i++) {\n    const c = sign(x.main[i] ?? 0, y.main[i] ?? 0);\n    if (c !== 0) return c;\n  }\n  if (x.pre.length === 0 && y.pre.length === 0) return 0;\n  if (x.pre.length === 0) return 1;\n  if (y.pre.length === 0) return -1;\n  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {\n    const c = compareIdentifiers(x.pre[i], y.pre[i]);\n    if (c !== 0) return c;\n  }\n  return sign(x.pre.length, y.pre.length);\n}\n\nmodule.exports = { compareVersions };\n"
+        "solution.js": "// Parses text in our CSV dialect into rows of string fields.\nfunction parseCsv(text) {\n  const rows = [];\n  let row = [];\n  let field = '';\n  let fieldStarted = false; // has the current field had any character or quote yet?\n  let i = 0;\n\n  const isLineBreak = (at) => text[at] === '\\n' || (text[at] === '\\r' && text[at + 1] === '\\n');\n  const lineBreakLength = (at) => (text[at] === '\\n' ? 1 : 2);\n\n  while (i < text.length) {\n    const ch = text[i];\n    if (!fieldStarted && ch === '\"') {\n      // A quoted field: read up to the closing quote; \"\" inside stands for one \".\n      i++;\n      for (;;) {\n        if (i >= text.length) throw new Error('bad quote: a quoted field is not closed');\n        if (text[i] === '\"') {\n          if (text[i + 1] === '\"') {\n            field += '\"';\n            i += 2;\n            continue;\n          }\n          i++;\n          break;\n        }\n        field += text[i];\n        i++;\n      }\n      fieldStarted = true;\n      if (i < text.length && text[i] !== ';' && !isLineBreak(i)) {\n        throw new Error('bad quote: text after a closing quote');\n      }\n    } else if (ch === ';') {\n      row.push(field);\n      field = '';\n      fieldStarted = false;\n      i++;\n    } else if (isLineBreak(i)) {\n      row.push(field);\n      rows.push(row);\n      row = [];\n      field = '';\n      fieldStarted = false;\n      i += lineBreakLength(i);\n    } else {\n      field += ch;\n      fieldStarted = true;\n      i++;\n    }\n  }\n  // Text after the last line break is one more row. A line break at the very end does not\n  // start another row.\n  if (row.length > 0 || fieldStarted) {\n    row.push(field);\n    rows.push(row);\n  }\n  return rows;\n}\n\nmodule.exports = { parseCsv };\n"
       }
     },
     {
@@ -280,6 +305,10 @@
         {
           "name": "an empty cart costs nothing",
           "code": "const { cartTotal } = require('./cart.js');\nassert.deepEqual(cartTotal([], ['TENOFF']), { subtotal: 0, discount: 0, total: 0 });"
+        },
+        {
+          "name": "30 more cases",
+          "code": "const { cartTotal } = require('./cart.js');\nconst cases = [[[{\"sku\":\"cup\",\"price\":\"28.97\",\"qty\":1},{\"sku\":\"pen\",\"price\":\"22.59\",\"qty\":2},{\"sku\":\"pen\",\"price\":\"39.86\",\"qty\":5}],[],{\"subtotal\":27345,\"discount\":0,\"total\":27345}],[[{\"sku\":\"desk\",\"price\":\"9.43\",\"qty\":2},{\"sku\":\"lamp\",\"price\":\"34.28\",\"qty\":3},{\"sku\":\"pen\",\"price\":\"7.02\",\"qty\":5}],[\"FIVE\"],{\"subtotal\":15680,\"discount\":500,\"total\":15180}],[[{\"sku\":\"pen\",\"price\":\"45.65\",\"qty\":1},{\"sku\":\"desk\",\"price\":\"45.45\",\"qty\":4},{\"sku\":\"cup\",\"price\":\"22.66\",\"qty\":4}],[\"FIVE\",\"TENOFF\"],{\"subtotal\":31809,\"discount\":3681,\"total\":28128}],[[{\"sku\":\"mug\",\"price\":\"4.06\",\"qty\":5},{\"sku\":\"pen\",\"price\":\"33.42\",\"qty\":3}],[],{\"subtotal\":12056,\"discount\":0,\"total\":12056}],[[{\"sku\":\"desk\",\"price\":\"9.49\",\"qty\":2},{\"sku\":\"lamp\",\"price\":\"33.61\",\"qty\":3}],[\"FIVE\",\"FIVE\",\"TENOFF\"],{\"subtotal\":11981,\"discount\":1698,\"total\":10283}],[[{\"sku\":\"cup\",\"price\":\"28.88\",\"qty\":2}],[\"TENOFF\"],{\"subtotal\":5776,\"discount\":578,\"total\":5198}],[[],[\"BOGUS\",\"BOGUS\"],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[{\"sku\":\"pen\",\"price\":\"10.22\",\"qty\":2}],[],{\"subtotal\":2044,\"discount\":0,\"total\":2044}],[[{\"sku\":\"lamp\",\"price\":\"10.99\",\"qty\":1}],[\"BOGUS\"],{\"subtotal\":1099,\"discount\":0,\"total\":1099}],[[],[\"BOGUS\",\"TENOFF\"],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[{\"sku\":\"lamp\",\"price\":\"37.32\",\"qty\":3}],[\"FIVE\",\"FIVE\"],{\"subtotal\":11196,\"discount\":500,\"total\":10696}],[[],[\"BOGUS\",\"BOGUS\",\"BOGUS\"],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[{\"sku\":\"pen\",\"price\":\"47.65\",\"qty\":1},{\"sku\":\"lamp\",\"price\":\"2.42\",\"qty\":3}],[\"FIVE\",\"FIVE\",\"TENOFF\"],{\"subtotal\":5491,\"discount\":1049,\"total\":4442}],[[],[\"FIVE\",\"FIVE\",\"FIVE\"],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[{\"sku\":\"cup\",\"price\":\"33.82\",\"qty\":4},{\"sku\":\"pen\",\"price\":\"32.30\",\"qty\":5}],[\"TENOFF\",\"FIVE\",\"TENOFF\"],{\"subtotal\":29678,\"discount\":3468,\"total\":26210}],[[],[\"TENOFF\"],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[{\"sku\":\"cup\",\"price\":\"6.77\",\"qty\":2},{\"sku\":\"lamp\",\"price\":\"4.89\",\"qty\":4},{\"sku\":\"cup\",\"price\":\"29.86\",\"qty\":2}],[\"BOGUS\",\"FIVE\",\"BOGUS\"],{\"subtotal\":9282,\"discount\":500,\"total\":8782}],[[{\"sku\":\"desk\",\"price\":\"37.84\",\"qty\":5},{\"sku\":\"lamp\",\"price\":\"31.85\",\"qty\":3},{\"sku\":\"mug\",\"price\":\"10.98\",\"qty\":3}],[\"FIVE\"],{\"subtotal\":31769,\"discount\":500,\"total\":31269}],[[{\"sku\":\"pen\",\"price\":\"35.28\",\"qty\":2}],[\"BOGUS\"],{\"subtotal\":7056,\"discount\":0,\"total\":7056}],[[{\"sku\":\"cup\",\"price\":\"1.58\",\"qty\":5},{\"sku\":\"mug\",\"price\":\"17.88\",\"qty\":3}],[\"BOGUS\"],{\"subtotal\":6154,\"discount\":0,\"total\":6154}],[[{\"sku\":\"pen\",\"price\":\"17.31\",\"qty\":5},{\"sku\":\"lamp\",\"price\":\"20.40\",\"qty\":2},{\"sku\":\"desk\",\"price\":\"7.21\",\"qty\":2}],[],{\"subtotal\":14177,\"discount\":0,\"total\":14177}],[[],[\"BOGUS\",\"TENOFF\"],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[],[\"BOGUS\",\"TENOFF\",\"FIVE\"],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[{\"sku\":\"desk\",\"price\":\"11.91\",\"qty\":4},{\"sku\":\"desk\",\"price\":\"47.04\",\"qty\":5}],[\"TENOFF\",\"FIVE\"],{\"subtotal\":28284,\"discount\":3328,\"total\":24956}],[[{\"sku\":\"mug\",\"price\":\"47.34\",\"qty\":3},{\"sku\":\"lamp\",\"price\":\"34.18\",\"qty\":1},{\"sku\":\"pen\",\"price\":\"13.03\",\"qty\":4}],[\"BOGUS\",\"TENOFF\"],{\"subtotal\":22832,\"discount\":2283,\"total\":20549}],[[],[],{\"subtotal\":0,\"discount\":0,\"total\":0}],[[{\"sku\":\"lamp\",\"price\":\"31.92\",\"qty\":4},{\"sku\":\"mug\",\"price\":\"37.72\",\"qty\":5},{\"sku\":\"cup\",\"price\":\"36.39\",\"qty\":3}],[\"TENOFF\",\"FIVE\"],{\"subtotal\":42545,\"discount\":4755,\"total\":37790}],[[{\"sku\":\"lamp\",\"price\":\"20.58\",\"qty\":3},{\"sku\":\"desk\",\"price\":\"2.57\",\"qty\":4}],[],{\"subtotal\":7202,\"discount\":0,\"total\":7202}],[[{\"sku\":\"lamp\",\"price\":\"10.65\",\"qty\":1}],[],{\"subtotal\":1065,\"discount\":0,\"total\":1065}],[[],[\"TENOFF\",\"FIVE\",\"TENOFF\"],{\"subtotal\":0,\"discount\":0,\"total\":0}]];\nfor (const [lines, codes, expected] of cases) {\n  const actual = cartTotal(lines.map((l) => ({ ...l })), [...codes]);\n  assert.deepEqual(actual, expected, 'cartTotal(' + JSON.stringify(lines) + ', ' + JSON.stringify(codes) + '): expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));\n}"
         }
       ],
       "reference_solution": {
@@ -328,6 +357,10 @@
         {
           "name": "expired entries go before a live one is evicted",
           "code": "const { createCache } = require('./cache.js');\nlet t = 0;\nconst c = createCache({ capacity: 2, ttlMs: 100, now: () => t });\nc.set('a', 1);\nt = 10; c.set('b', 2);\nt = 20; c.get('a');\nt = 105; c.set('c', 3);\nassert.equal(c.get('b'), 2);\nassert.equal(c.get('c'), 3);\nassert.equal(c.get('a'), undefined);"
+        },
+        {
+          "name": "30 more cases",
+          "code": "const { createCache } = require('./cache.js');\nconst cases = [{\"capacity\":1,\"ttlMs\":18,\"ops\":[[\"set\",\"a\",1],[\"tick\",6],[\"get\",\"b\"],[\"get\",\"a\"],[\"size\"],[\"tick\",12],[\"set\",\"d\",1],[\"size\"],[\"size\"],[\"get\",\"a\"],[\"get\",\"a\"],[\"tick\",7]],\"expected\":[null,1,1,1,1,null,null]},{\"capacity\":1,\"ttlMs\":11,\"ops\":[[\"tick\",9],[\"get\",\"a\"],[\"get\",\"d\"],[\"tick\",8],[\"get\",\"c\"],[\"size\"],[\"get\",\"c\"],[\"get\",\"b\"],[\"get\",\"a\"],[\"get\",\"d\"],[\"tick\",5],[\"size\"]],\"expected\":[null,null,null,0,null,null,null,null,0]},{\"capacity\":3,\"ttlMs\":7,\"ops\":[[\"size\"],[\"get\",\"a\"],[\"size\"],[\"size\"],[\"get\",\"a\"],[\"get\",\"d\"],[\"set\",\"a\",5],[\"get\",\"a\"],[\"get\",\"d\"]],\"expected\":[0,null,0,0,null,null,5,null]},{\"capacity\":2,\"ttlMs\":14,\"ops\":[[\"get\",\"a\"],[\"get\",\"a\"],[\"set\",\"b\",3],[\"size\"],[\"tick\",7],[\"tick\",10],[\"size\"]],\"expected\":[null,null,1,0]},{\"capacity\":3,\"ttlMs\":13,\"ops\":[[\"set\",\"a\",3],[\"set\",\"b\",9],[\"tick\",5],[\"get\",\"d\"],[\"size\"],[\"set\",\"a\",2]],\"expected\":[null,2]},{\"capacity\":3,\"ttlMs\":8,\"ops\":[[\"tick\",12],[\"tick\",9],[\"get\",\"a\"],[\"set\",\"a\",2],[\"get\",\"a\"],[\"get\",\"a\"],[\"size\"],[\"get\",\"d\"]],\"expected\":[null,2,2,1,null]},{\"capacity\":3,\"ttlMs\":5,\"ops\":[[\"set\",\"b\",6],[\"set\",\"b\",3],[\"get\",\"d\"],[\"get\",\"b\"],[\"get\",\"c\"],[\"tick\",8]],\"expected\":[null,3,null]},{\"capacity\":3,\"ttlMs\":9,\"ops\":[[\"tick\",7],[\"set\",\"a\",5],[\"get\",\"b\"],[\"get\",\"c\"],[\"size\"],[\"set\",\"d\",4],[\"get\",\"d\"]],\"expected\":[null,null,1,4]},{\"capacity\":3,\"ttlMs\":16,\"ops\":[[\"size\"],[\"size\"],[\"get\",\"a\"],[\"tick\",5],[\"get\",\"d\"],[\"get\",\"a\"],[\"set\",\"a\",6],[\"set\",\"c\",8],[\"size\"]],\"expected\":[0,0,null,null,null,2]},{\"capacity\":2,\"ttlMs\":14,\"ops\":[[\"get\",\"a\"],[\"tick\",6],[\"get\",\"d\"],[\"set\",\"a\",6],[\"get\",\"c\"],[\"get\",\"a\"],[\"size\"],[\"get\",\"a\"]],\"expected\":[null,null,null,6,1,6]},{\"capacity\":3,\"ttlMs\":5,\"ops\":[[\"set\",\"a\",6],[\"set\",\"a\",5],[\"set\",\"d\",8],[\"get\",\"c\"],[\"size\"],[\"get\",\"a\"],[\"size\"],[\"set\",\"d\",6]],\"expected\":[null,2,5,2]},{\"capacity\":3,\"ttlMs\":11,\"ops\":[[\"tick\",7],[\"get\",\"d\"],[\"size\"],[\"size\"],[\"set\",\"c\",7],[\"set\",\"b\",7],[\"set\",\"c\",2],[\"set\",\"d\",5],[\"get\",\"a\"]],\"expected\":[null,0,0,null]},{\"capacity\":1,\"ttlMs\":7,\"ops\":[[\"tick\",2],[\"get\",\"d\"],[\"get\",\"b\"],[\"get\",\"c\"],[\"size\"],[\"size\"],[\"set\",\"b\",1],[\"get\",\"d\"]],\"expected\":[null,null,null,0,0,null]},{\"capacity\":3,\"ttlMs\":16,\"ops\":[[\"size\"],[\"set\",\"c\",2],[\"set\",\"b\",9],[\"tick\",6],[\"get\",\"b\"],[\"set\",\"b\",4],[\"size\"],[\"set\",\"c\",9],[\"tick\",3],[\"get\",\"d\"]],\"expected\":[0,9,2,null]},{\"capacity\":2,\"ttlMs\":16,\"ops\":[[\"get\",\"b\"],[\"set\",\"c\",1],[\"set\",\"d\",6],[\"size\"],[\"get\",\"d\"],[\"set\",\"b\",6]],\"expected\":[null,2,6]},{\"capacity\":2,\"ttlMs\":19,\"ops\":[[\"set\",\"c\",8],[\"get\",\"a\"],[\"get\",\"b\"],[\"set\",\"b\",1],[\"get\",\"c\"],[\"set\",\"d\",7],[\"set\",\"d\",2],[\"size\"],[\"set\",\"a\",9],[\"get\",\"a\"],[\"tick\",6]],\"expected\":[null,null,8,2,9]},{\"capacity\":2,\"ttlMs\":15,\"ops\":[[\"get\",\"c\"],[\"tick\",3],[\"set\",\"d\",1],[\"get\",\"a\"],[\"tick\",8],[\"get\",\"b\"],[\"set\",\"b\",3],[\"get\",\"c\"]],\"expected\":[null,null,null,null]},{\"capacity\":1,\"ttlMs\":18,\"ops\":[[\"size\"],[\"get\",\"d\"],[\"set\",\"c\",3],[\"size\"],[\"tick\",4],[\"get\",\"c\"],[\"set\",\"b\",3],[\"get\",\"c\"],[\"get\",\"b\"]],\"expected\":[0,null,1,3,null,3]},{\"capacity\":3,\"ttlMs\":16,\"ops\":[[\"tick\",7],[\"get\",\"a\"],[\"size\"],[\"set\",\"a\",2],[\"get\",\"a\"],[\"size\"],[\"get\",\"a\"],[\"get\",\"c\"],[\"get\",\"b\"],[\"get\",\"d\"],[\"get\",\"a\"],[\"get\",\"a\"]],\"expected\":[null,0,2,1,2,null,null,null,2,2]},{\"capacity\":2,\"ttlMs\":10,\"ops\":[[\"set\",\"b\",9],[\"set\",\"d\",2],[\"get\",\"b\"],[\"set\",\"c\",3],[\"get\",\"a\"],[\"get\",\"d\"],[\"get\",\"b\"],[\"get\",\"d\"],[\"set\",\"d\",6],[\"set\",\"b\",7],[\"set\",\"d\",9],[\"get\",\"c\"]],\"expected\":[9,null,null,9,null,null]},{\"capacity\":3,\"ttlMs\":14,\"ops\":[[\"get\",\"b\"],[\"set\",\"a\",8],[\"size\"],[\"get\",\"a\"],[\"set\",\"c\",5],[\"tick\",3],[\"tick\",8],[\"get\",\"b\"],[\"get\",\"d\"]],\"expected\":[null,1,8,null,null]},{\"capacity\":2,\"ttlMs\":8,\"ops\":[[\"tick\",4],[\"get\",\"b\"],[\"get\",\"a\"],[\"size\"],[\"get\",\"b\"],[\"get\",\"c\"],[\"size\"],[\"size\"],[\"get\",\"b\"],[\"get\",\"d\"],[\"set\",\"d\",8],[\"set\",\"a\",9]],\"expected\":[null,null,0,null,null,0,0,null,null]},{\"capacity\":1,\"ttlMs\":15,\"ops\":[[\"get\",\"a\"],[\"get\",\"a\"],[\"set\",\"b\",6],[\"size\"],[\"get\",\"b\"],[\"set\",\"c\",6]],\"expected\":[null,null,1,6]},{\"capacity\":1,\"ttlMs\":12,\"ops\":[[\"get\",\"a\"],[\"get\",\"b\"],[\"set\",\"b\",1],[\"get\",\"c\"],[\"set\",\"c\",6],[\"set\",\"d\",6]],\"expected\":[null,null,null]},{\"capacity\":1,\"ttlMs\":5,\"ops\":[[\"set\",\"b\",4],[\"set\",\"c\",9],[\"set\",\"a\",5],[\"get\",\"c\"],[\"set\",\"a\",2],[\"size\"],[\"set\",\"c\",6],[\"set\",\"a\",6]],\"expected\":[null,1]},{\"capacity\":3,\"ttlMs\":7,\"ops\":[[\"set\",\"a\",5],[\"get\",\"c\"],[\"get\",\"d\"],[\"get\",\"b\"],[\"get\",\"c\"],[\"get\",\"a\"]],\"expected\":[null,null,null,null,5]},{\"capacity\":1,\"ttlMs\":17,\"ops\":[[\"get\",\"d\"],[\"set\",\"c\",5],[\"size\"],[\"get\",\"d\"],[\"size\"],[\"set\",\"c\",9],[\"set\",\"a\",8],[\"get\",\"a\"],[\"set\",\"c\",1],[\"size\"],[\"set\",\"b\",1]],\"expected\":[null,1,null,1,8,1]},{\"capacity\":3,\"ttlMs\":10,\"ops\":[[\"set\",\"c\",4],[\"size\"],[\"get\",\"a\"],[\"size\"],[\"set\",\"a\",9],[\"set\",\"c\",5],[\"set\",\"b\",6],[\"size\"],[\"tick\",7]],\"expected\":[1,null,1,3]},{\"capacity\":2,\"ttlMs\":6,\"ops\":[[\"get\",\"c\"],[\"tick\",3],[\"tick\",1],[\"tick\",10],[\"size\"],[\"tick\",5],[\"size\"],[\"tick\",8],[\"get\",\"b\"]],\"expected\":[null,0,0,null]},{\"capacity\":1,\"ttlMs\":17,\"ops\":[[\"tick\",1],[\"set\",\"b\",3],[\"size\"],[\"set\",\"a\",2],[\"set\",\"c\",7],[\"set\",\"a\",9],[\"get\",\"b\"],[\"set\",\"c\",9],[\"set\",\"b\",8]],\"expected\":[1,null]}];\n// Each case runs a list of operations; \"tick\" moves the clock forward. Results of get\n// (null for undefined) and size are collected in order.\nfor (const c of cases) {\n  let time = 0;\n  const cache = createCache({ capacity: c.capacity, ttlMs: c.ttlMs, now: () => time });\n  const actual = [];\n  for (const op of c.ops) {\n    if (op[0] === 'set') cache.set(op[1], op[2]);\n    else if (op[0] === 'get') actual.push(cache.get(op[1]) ?? null);\n    else if (op[0] === 'size') actual.push(cache.size());\n    else time += op[1];\n  }\n  assert.deepEqual(actual, c.expected, 'capacity ' + c.capacity + ', ttlMs ' + c.ttlMs + ', ops ' + JSON.stringify(c.ops) + ': expected ' + JSON.stringify(c.expected) + ', got ' + JSON.stringify(actual));\n}"
         }
       ],
       "reference_solution": {
@@ -376,40 +409,216 @@
     {
       "id": 9,
       "type": "extraction",
-      "input": "Read the invoice below and return only a JSON object with exactly these keys:\n- invoice_number: the invoice number as written, without \"Nr.\"\n- supplier: the supplier's company name only, without the address\n- vat_percent: the VAT rate as a number of percent (for example 7 for 7 %)\n- amount_due: the amount still to be paid, in euros, as a number (for example 1234.5)\n- due_date: the payment due date as YYYY-MM-DD\n\nRECHNUNG / INVOICE   Nr. 2025-0417\n\nLieferant / Supplier: Kessler & Vogt GmbH, Hafenstraße 12, 20457 Hamburg\nKunde / Customer: Brightline Studio B.V., Keizersgracht 210, Amsterdam\nRechnungsdatum / Invoice date: 28.02.2025\nZahlungsziel / Payment terms: 30 Tage netto (net 30 days from the invoice date)\n\nPos.  Beschreibung / Description     Menge   Einzelpreis     Betrag\n1     Workshop facilitation          2       1.150,00 €   2.300,00 €\n2     Travel (flat rate)             1         240,50 €     240,50 €\n\n                               Zwischensumme / Subtotal:   2.540,50 €\n                               USt. / VAT 19 %:              482,70 €\n                               Gesamtbetrag / Total:       3.023,20 €\nBereits bezahlt / Already paid (deposit of 12.01.2025):     -500,00 €\nOffener Betrag / Amount due:                               2.523,20 €",
+      "input": "Read the team chat below and return only a JSON object with exactly these keys:\n- shifts: the final roster for Monday 2 to Wednesday 4 February 2026, as a list of { \"date\", \"start\", \"end\", \"person\" } objects: date as YYYY-MM-DD, start and end as 24-hour HH:MM, person as the first name. Sort by date, then by start time. Keep each shift as its own entry, even when one person works two shifts in a row.\n- hours: an object giving each person's total hours over these three days, as numbers, for everyone who has at least one shift.\n\nA change counts once the manager, Sam, approves it or makes it. Messages are in the order they were sent.\n\n[Fri 30 Jan 17:02] Sam: Roster for next week (Mon–Wed):\n  Mon: Ana 08:00–14:00, Ben 14:00–20:00\n  Tue: Ana 08:00–14:00, Chloe 14:00–20:00\n  Wed: Ben 08:00–14:00, Chloe 14:00–20:00\n[Fri 30 Jan 17:15] Ben: Could someone take my Monday late shift? I have a dentist appointment.\n[Fri 30 Jan 17:21] Chloe: I can, if you take my Wednesday late shift in return.\n[Fri 30 Jan 17:22] Ben: Deal!\n[Fri 30 Jan 17:40] Sam: Approved: Ben and Chloe swap Monday late and Wednesday late.\n[Sat 31 Jan 10:05] Ana: I need to leave at 12 on Tuesday, family thing.\n[Sat 31 Jan 10:30] Sam: OK. Ben, can you cover Tuesday 12–14?\n[Sat 31 Jan 10:31] Ben: Sure.\n[Sat 31 Jan 10:33] Sam: Done, Ben covers Tuesday 12:00–14:00.\n[Sun 1 Feb 19:12] Chloe: Sorry everyone, I can't do Monday after all.\n[Sun 1 Feb 19:30] Sam: Too late to undo the swap, Ben keeps Wednesday late. Dev will take the Monday late shift instead.\n[Sun 1 Feb 19:45] Dev: 👍",
       "starter_files": {
-        "answer.json": "{\"invoice_number\":\"2025-0417\",\"supplier\":\"Kessler & Vogt GmbH\",\"vat_percent\":19,\"amount_due\":3023.2,\"due_date\":\"2025-03-28\"}"
+        "answer.json": "{\"shifts\":[{\"date\":\"2026-02-02\",\"start\":\"08:00\",\"end\":\"14:00\",\"person\":\"Ana\"},{\"date\":\"2026-02-02\",\"start\":\"14:00\",\"end\":\"20:00\",\"person\":\"Chloe\"},{\"date\":\"2026-02-03\",\"start\":\"08:00\",\"end\":\"14:00\",\"person\":\"Ana\"},{\"date\":\"2026-02-03\",\"start\":\"14:00\",\"end\":\"20:00\",\"person\":\"Chloe\"},{\"date\":\"2026-02-04\",\"start\":\"08:00\",\"end\":\"14:00\",\"person\":\"Ben\"},{\"date\":\"2026-02-04\",\"start\":\"14:00\",\"end\":\"20:00\",\"person\":\"Ben\"}],\"hours\":{\"Ana\":12,\"Ben\":12,\"Chloe\":12}}"
       },
       "tests": [
         {
-          "field": "invoice_number",
+          "field": "shifts",
           "match": "exact"
         },
         {
-          "field": "supplier",
-          "match": "text"
-        },
-        {
-          "field": "vat_percent",
-          "match": "exact"
-        },
-        {
-          "field": "amount_due",
-          "match": "exact"
-        },
-        {
-          "field": "due_date",
+          "field": "hours",
           "match": "exact"
         }
       ],
       "expected_json": {
-        "invoice_number": "2025-0417",
-        "supplier": "Kessler & Vogt GmbH",
-        "vat_percent": 19,
-        "amount_due": 2523.2,
-        "due_date": "2025-03-30"
+        "shifts": [
+          {
+            "date": "2026-02-02",
+            "start": "08:00",
+            "end": "14:00",
+            "person": "Ana"
+          },
+          {
+            "date": "2026-02-02",
+            "start": "14:00",
+            "end": "20:00",
+            "person": "Dev"
+          },
+          {
+            "date": "2026-02-03",
+            "start": "08:00",
+            "end": "12:00",
+            "person": "Ana"
+          },
+          {
+            "date": "2026-02-03",
+            "start": "12:00",
+            "end": "14:00",
+            "person": "Ben"
+          },
+          {
+            "date": "2026-02-03",
+            "start": "14:00",
+            "end": "20:00",
+            "person": "Chloe"
+          },
+          {
+            "date": "2026-02-04",
+            "start": "08:00",
+            "end": "14:00",
+            "person": "Ben"
+          },
+          {
+            "date": "2026-02-04",
+            "start": "14:00",
+            "end": "20:00",
+            "person": "Ben"
+          }
+        ],
+        "hours": {
+          "Ana": 10,
+          "Ben": 14,
+          "Chloe": 6,
+          "Dev": 6
+        }
       },
-      "reference_solution": "{\"invoice_number\":\"2025-0417\",\"supplier\":\"Kessler & Vogt GmbH\",\"vat_percent\":19,\"amount_due\":2523.2,\"due_date\":\"2025-03-30\"}"
+      "reference_solution": "{\"shifts\":[{\"date\":\"2026-02-02\",\"start\":\"08:00\",\"end\":\"14:00\",\"person\":\"Ana\"},{\"date\":\"2026-02-02\",\"start\":\"14:00\",\"end\":\"20:00\",\"person\":\"Dev\"},{\"date\":\"2026-02-03\",\"start\":\"08:00\",\"end\":\"12:00\",\"person\":\"Ana\"},{\"date\":\"2026-02-03\",\"start\":\"12:00\",\"end\":\"14:00\",\"person\":\"Ben\"},{\"date\":\"2026-02-03\",\"start\":\"14:00\",\"end\":\"20:00\",\"person\":\"Chloe\"},{\"date\":\"2026-02-04\",\"start\":\"08:00\",\"end\":\"14:00\",\"person\":\"Ben\"},{\"date\":\"2026-02-04\",\"start\":\"14:00\",\"end\":\"20:00\",\"person\":\"Ben\"}],\"hours\":{\"Ana\":10,\"Ben\":14,\"Chloe\":6,\"Dev\":6}}"
+    },
+    {
+      "id": 10,
+      "type": "code_writing",
+      "input": "Write a CommonJS module solution.js that exports a function evaluate(expr).\n\nevaluate computes the value of an arithmetic expression given as a string and returns it as a number. The rules:\n\n- A number is written as digits, optionally followed by a decimal point and more digits: 3, 007 and 4.25 are numbers. A number cannot start or end with a point (\".5\" and \"5.\" are errors).\n- The operators are + - * / ^ and parentheses. Spaces (\" \") between numbers and operators are ignored; any other character is an error.\n- ^ is a power (2^3 is 8). It binds tightest and groups from the right, so 2^3^2 is 2^(3^2) = 512.\n- A minus in front of a value (unary minus) binds less tightly than ^, so -2^2 is -(2^2) = -4, while (-2)^2 is 4. Unary minuses can repeat (--3 is 3), can follow another operator (2*-3 is -6), and an exponent may start with one (2^-1 is 0.5). There is no unary plus.\n- * and / come next and group from the left (8/4/2 is 1). + and - come last and also group from the left (10-4-3 is 3).\n- Dividing by zero throws an Error whose message starts with \"division by zero\".\n- Any other problem (an empty expression, a missing number or parenthesis, two numbers in a row, anything left over at the end, an unknown character) throws an Error whose message starts with \"syntax error\". The whole expression is checked first: if it has a syntax error anywhere, that is the error thrown, even if it would also divide by zero.\n\nExport it with: module.exports = { evaluate };",
+      "starter_files": {
+        "solution.js": "function evaluate(expr) {\n  // TODO\n  return 0;\n}\n\nmodule.exports = { evaluate };\n"
+      },
+      "tests": [
+        {
+          "name": "* and / before + and -, each grouping from the left",
+          "code": "const { evaluate } = require('./solution.js');\nassert.equal(evaluate('2 + 3 * 4'), 14);\nassert.equal(evaluate('10 - 4 - 3'), 3);\nassert.equal(evaluate('8 / 4 / 2'), 1);"
+        },
+        {
+          "name": "^ binds tightest and groups from the right",
+          "code": "const { evaluate } = require('./solution.js');\nassert.equal(evaluate('2^3^2'), 512);\nassert.equal(evaluate('2*3^2'), 18);"
+        },
+        {
+          "name": "unary minus is weaker than ^",
+          "code": "const { evaluate } = require('./solution.js');\nassert.equal(evaluate('-2^2'), -4);\nassert.equal(evaluate('(-2)^2'), 4);\nassert.equal(evaluate('2^-1'), 0.5);\nassert.equal(evaluate('--3'), 3);\nassert.equal(evaluate('2*-3'), -6);\nassert.equal(evaluate('2--1'), 3);"
+        },
+        {
+          "name": "parentheses, spaces and decimal numbers",
+          "code": "const { evaluate } = require('./solution.js');\nassert.equal(evaluate(' ( 1.5 + 2.25 ) * 4 '), 15);\nassert.equal(evaluate('007'), 7);"
+        },
+        {
+          "name": "dividing by zero throws \"division by zero\"",
+          "code": "const { evaluate } = require('./solution.js');\nfor (const expr of ['1/0', '1 / (2 - 2)', '0/0']) {\n  let message = null;\n  try { evaluate(expr); } catch (err) { message = String(err && err.message); }\n  assert.ok(message !== null && message.startsWith('division by zero'), 'evaluate(' + JSON.stringify(expr) + ') should throw \"division by zero...\", got ' + (message === null ? 'no error' : JSON.stringify(message)));\n}"
+        },
+        {
+          "name": "syntax errors throw \"syntax error\"",
+          "code": "const { evaluate } = require('./solution.js');\nfor (const expr of ['', '2+', '(1', '1)', '2 3', '+1', '1.', '.5', '2*/3', 'x', '2\\t+1', '()']) {\n  let message = null;\n  try { evaluate(expr); } catch (err) { message = String(err && err.message); }\n  assert.ok(message !== null && message.startsWith('syntax error'), 'evaluate(' + JSON.stringify(expr) + ') should throw \"syntax error...\", got ' + (message === null ? 'no error' : JSON.stringify(message)));\n}"
+        },
+        {
+          "name": "a syntax error wins over division by zero",
+          "code": "const { evaluate } = require('./solution.js');\nlet message = null;\ntry { evaluate('1/0 +'); } catch (err) { message = String(err && err.message); }\nassert.ok(message !== null && message.startsWith('syntax error'), 'expected \"syntax error...\", got ' + JSON.stringify(message));"
+        },
+        {
+          "name": "50 more cases",
+          "code": "const { evaluate } = require('./solution.js');\nconst cases = [[\"-0*6/ 2\",0],[\"5\",5],[\"3^2^2 + ((9) )\",90],[\"-( 2.5 )+.7\",{\"error\":\"syntax error\"}],[\"2^2\",4],[\"1.5^2^2\",5.0625],[\"3^ -2\",0.1111111111111111],[\"-1-9\",-10],[\"(10+2 + 8)\",20],[\"9+ 4-( 4 )\",9],[\"007\",7],[\"1.5.^2\",{\"error\":\"syntax error\"}],[\"4/ ( 5 *3)\",0.26666666666666666],[\"6 / 7* 0 * 1.5- 0+2 ^ 2^2\",16],[\"4\",4],[\"1+1)^3\",{\"error\":\"syntax error\"}],[\"(0.25)\",0.25],[\"(-6) *7\",-42],[\"(1+1)^-2\",0.25],[\"-3 -- -007\",-10],[\"4 +6+4/3^-2\",46],[\"1.5 ^-1\",0.6666666666666666],[\"-9-8-9+ 10\",-16],[\"(1.25^ 0*7 )\",7],[\"8/ 1/10+ 1.5^2\",3.05],[\"(( 0.25 )) - (9)\",-8.75],[\"3 ^2\",9],[\"5\",5],[\"-(-0.25)\",0.25],[\"2+(3)-3\",2],[\"-8*6* 9\",-432],[\"3^-.1\",{\"error\":\"syntax error\"}],[\"1\",1],[\"-0/8/8/-5+ 9 +0\",9],[\"5\",5],[\"(12+1)^-1\",0.07692307692307693],[\"2 ^3\",8],[\"-( -2)\",2],[\"-1.5+-4 -007-0.25*1.5/ 0\",{\"error\":\"division by zero\"}],[\"1.\",{\"error\":\"syntax error\"}],[\"6\",6],[\"4\",4],[\"6\",6],[\"6 / -(2 +0\",{\"error\":\"syntax error\"}],[\"0- 10 *1+(3 )/1+7\",0],[\"--1/ 3 ^0\",1],[\"8 /3/ 0.25/(2)\",5.333333333333333],[\"(-0.25 -1.)5 ^ 0)\",{\"error\":\"syntax error\"}],[\"-3^2^2 + 3\",-78],[\"5\",5]];\nfor (const [expr, expected] of cases) {\n  let actual;\n  try {\n    actual = evaluate(expr);\n    if (actual === 0) actual = 0; // -0 counts as 0\n  } catch (err) {\n    const m = String(err && err.message);\n    actual = { error: m.startsWith('syntax error') ? 'syntax error' : m.startsWith('division by zero') ? 'division by zero' : m };\n  }\n  const message = 'evaluate(' + JSON.stringify(expr) + '): expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual);\n  if (typeof expected === 'number') {\n    assert.ok(typeof actual === 'number' && (Object.is(actual, expected) || Math.abs(actual - expected) <= 1e-9 * Math.max(1, Math.abs(expected))), message);\n  } else {\n    assert.deepEqual(actual, expected, message);\n  }\n}"
+        }
+      ],
+      "reference_solution": {
+        "solution.js": "// Evaluates an arithmetic expression. The whole expression is parsed first, so a syntax\n// error anywhere is reported even if the expression would also divide by zero.\nfunction evaluate(expr) {\n  const tokens = tokenize(expr);\n  let pos = 0;\n  const peek = () => tokens[pos];\n  const take = () => tokens[pos++];\n  const fail = (what) => {\n    throw new Error(`syntax error: ${what}`);\n  };\n\n  // expression := term ((\"+\" | \"-\") term)*\n  function parseExpression() {\n    let node = parseTerm();\n    while (peek() === '+' || peek() === '-') {\n      const op = take();\n      node = { op, a: node, b: parseTerm() };\n    }\n    return node;\n  }\n  // term := unary ((\"*\" | \"/\") unary)*\n  function parseTerm() {\n    let node = parseUnary();\n    while (peek() === '*' || peek() === '/') {\n      const op = take();\n      node = { op, a: node, b: parseUnary() };\n    }\n    return node;\n  }\n  // unary := \"-\" unary | power      (so -2^2 is -(2^2))\n  function parseUnary() {\n    if (peek() === '-') {\n      take();\n      return { neg: parseUnary() };\n    }\n    return parsePower();\n  }\n  // power := atom (\"^\" unary)?      (right-grouping: 2^3^2 is 2^(3^2); 2^-1 is allowed)\n  function parsePower() {\n    const base = parseAtom();\n    if (peek() === '^') {\n      take();\n      return { op: '^', a: base, b: parseUnary() };\n    }\n    return base;\n  }\n  // atom := number | \"(\" expression \")\"\n  function parseAtom() {\n    const token = take();\n    if (typeof token === 'number') return { value: token };\n    if (token === '(') {\n      const node = parseExpression();\n      if (take() !== ')') fail('missing \")\"');\n      return node;\n    }\n    return fail(token === undefined ? 'unexpected end' : `unexpected \"${token}\"`);\n  }\n\n  const tree = parseExpression();\n  if (pos < tokens.length) fail(`unexpected \"${tokens[pos]}\"`);\n  return compute(tree);\n}\n\nfunction compute(node) {\n  if ('value' in node) return node.value;\n  if ('neg' in node) return -compute(node.neg);\n  const a = compute(node.a);\n  const b = compute(node.b);\n  if (node.op === '+') return a + b;\n  if (node.op === '-') return a - b;\n  if (node.op === '*') return a * b;\n  if (node.op === '^') return a ** b;\n  if (b === 0) throw new Error('division by zero');\n  return a / b;\n}\n\n// Numbers become numbers; operators and parentheses stay one-character strings.\nfunction tokenize(expr) {\n  const tokens = [];\n  let i = 0;\n  while (i < expr.length) {\n    const ch = expr[i];\n    if (ch === ' ') {\n      i++;\n    } else if ('+-*/^()'.includes(ch)) {\n      tokens.push(ch);\n      i++;\n    } else {\n      const match = /^[0-9]+(\\.[0-9]+)?/.exec(expr.slice(i));\n      if (!match) throw new Error(`syntax error: unexpected \"${ch}\"`);\n      tokens.push(Number(match[0]));\n      i += match[0].length;\n    }\n  }\n  return tokens;\n}\n\nmodule.exports = { evaluate };\n"
+      }
+    },
+    {
+      "id": 11,
+      "type": "bug_fixing",
+      "input": "This small project serves a news feed in pages. listPage(items, options) in pages.js returns one page as { items, next }.\n\n- items is a list of { id, createdAt } objects in any order. id is a unique string and may contain any character, including \"|\". createdAt is a time written as \"YYYY-MM-DDTHH:MM:SSZ\".\n- The feed is ordered newest createdAt first. Items with the same createdAt are ordered by id, by plain string comparison (the < operator on strings).\n- options.limit is the most items on a page: a whole number of 1 or more, 10 if it is missing, and never more than 50 (a larger limit is treated as 50).\n- options.after is the cursor from the previous page. Without it, the page starts at the beginning of the feed. With it, the page starts with the first item that comes after the cursor's position in the feed order. This works even if the item the cursor was made from is no longer in the list.\n- next is the cursor of the last item on the page, written as \"<createdAt>|<id>\", or null if no item comes after this page.\n- Following next from page to page lists every item exactly once.\n- listPage must not change the list it is given.\n\nSome tests fail. Find and fix the bugs. Keep the same files and the same exports.",
+      "starter_files": {
+        "order.js": "// Feed order: newest createdAt first.\nfunction compareFeed(a, b) {\n  return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;\n}\n\nmodule.exports = { compareFeed };\n",
+        "cursor.js": "// A cursor names a position in the feed as \"<createdAt>|<id>\".\nfunction encodeCursor(item) {\n  return `${item.createdAt}|${item.id}`;\n}\n\nfunction decodeCursor(cursor) {\n  const [createdAt, id] = cursor.split('|');\n  return { createdAt, id };\n}\n\nmodule.exports = { encodeCursor, decodeCursor };\n",
+        "pages.js": "const { compareFeed } = require('./order.js');\nconst { encodeCursor, decodeCursor } = require('./cursor.js');\n\nconst DEFAULT_LIMIT = 10;\nconst MAX_LIMIT = 50;\n\n// One page of the feed: { items, next }. options: { limit?, after? }.\nfunction listPage(items, options = {}) {\n  const limit = Math.min(options.limit ?? DEFAULT_LIMIT, MAX_LIMIT);\n  const feed = items.sort(compareFeed);\n  let start = 0;\n  if (options.after) {\n    const position = decodeCursor(options.after);\n    start = feed.findIndex((item) => compareFeed(item, position) > 0);\n    if (start === -1) start = feed.length;\n  }\n  const page = feed.slice(start, start + limit);\n  const next = page.length === limit ? encodeCursor(page[page.length - 1]) : null;\n  return { items: page, next };\n}\n\nmodule.exports = { listPage };\n"
+      },
+      "tests": [
+        {
+          "name": "the first page holds the newest items, with a cursor to go on",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [{\"id\":\"p1\",\"createdAt\":\"2026-01-01T10:00:00Z\"},{\"id\":\"p3\",\"createdAt\":\"2026-01-03T10:00:00Z\"},{\"id\":\"p2\",\"createdAt\":\"2026-01-02T10:00:00Z\"}];\nconst page = listPage(items, { limit: 2 });\nassert.deepEqual(page.items.map((x) => x.id), ['p3', 'p2']);\nassert.equal(page.next, '2026-01-02T10:00:00Z|p2');"
+        },
+        {
+          "name": "items with the same time are ordered by id",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [{\"id\":\"b\",\"createdAt\":\"2026-01-01T10:00:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-01T10:00:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-01T10:00:00Z\"}];\nassert.deepEqual(listPage(items).items.map((x) => x.id), ['a', 'b', 'c']);"
+        },
+        {
+          "name": "following next lists every item exactly once, also across equal times",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [{\"id\":\"d\",\"createdAt\":\"2026-01-02T10:00:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-02T10:00:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-02T10:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-02T10:00:00Z\"},{\"id\":\"e\",\"createdAt\":\"2026-01-01T10:00:00Z\"}];\nconst seen = [];\nlet after;\nfor (let i = 0; i < 10; i++) {\n  const page = listPage(items, { limit: 2, after });\n  seen.push(...page.items.map((x) => x.id));\n  if (page.next === null) break;\n  after = page.next;\n}\nassert.deepEqual(seen, ['a', 'b', 'c', 'd', 'e']);"
+        },
+        {
+          "name": "next is null on the last page, even when that page is full",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [{\"id\":\"a\",\"createdAt\":\"2026-01-04T10:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-03T10:00:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-02T10:00:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-01T10:00:00Z\"}];\nconst first = listPage(items, { limit: 2 });\nconst second = listPage(items, { limit: 2, after: first.next });\nassert.deepEqual(second.items.map((x) => x.id), ['c', 'd']);\nassert.equal(second.next, null);"
+        },
+        {
+          "name": "ids may contain \"|\"",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [{\"id\":\"b\",\"createdAt\":\"2026-01-01T10:00:00Z\"},{\"id\":\"a|c\",\"createdAt\":\"2026-01-01T10:00:00Z\"},{\"id\":\"a|b\",\"createdAt\":\"2026-01-01T10:00:00Z\"}];\nconst first = listPage(items, { limit: 1 });\nassert.equal(first.next, '2026-01-01T10:00:00Z|a|b');\nconst second = listPage(items, { limit: 1, after: first.next });\nassert.deepEqual(second.items.map((x) => x.id), ['a|c']);"
+        },
+        {
+          "name": "limit defaults to 10 and is never more than 50",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [];\nfor (let i = 0; i < 60; i++) items.push({ id: 'n' + String(i).padStart(2, '0'), createdAt: '2026-01-01T10:00:00Z' });\nassert.equal(listPage(items).items.length, 10);\nassert.equal(listPage(items, { limit: 100 }).items.length, 50);"
+        },
+        {
+          "name": "does not change the list it is given",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [{\"id\":\"p1\",\"createdAt\":\"2026-01-01T10:00:00Z\"},{\"id\":\"p3\",\"createdAt\":\"2026-01-03T10:00:00Z\"},{\"id\":\"p2\",\"createdAt\":\"2026-01-02T10:00:00Z\"}];\nlistPage(items, { limit: 2 });\nassert.deepEqual(items.map((x) => x.id), ['p1', 'p3', 'p2']);"
+        },
+        {
+          "name": "a cursor still works after its item is removed",
+          "code": "const { listPage } = require('./pages.js');\nconst items = [{\"id\":\"a\",\"createdAt\":\"2026-01-03T10:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-02T10:00:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-01T10:00:00Z\"}];\nconst first = listPage(items, { limit: 2 });\nconst rest = items.filter((x) => x.id !== 'b');\nassert.deepEqual(listPage(rest, { limit: 2, after: first.next }).items.map((x) => x.id), ['c']);"
+        },
+        {
+          "name": "25 more cases",
+          "code": "const { listPage } = require('./pages.js');\nconst cases = [[[{\"id\":\"a b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"e\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"f\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"a|b\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-04T18:30:00Z\"}],2,[[\"e\",\"B\"],[\"a b\",\"b\"],[\"a|b\",\"f\"],[\"g\"]]],[[{\"id\":\"b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"f\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-06T07:15:00Z\"}],2,[[\"B\",\"b\"],[\"b|a\",\"d\"],[\"f\"]]],[[{\"id\":\"a|b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"f\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-04T18:30:00Z\"}],3,[[\"f\",\"x|y|z\",\"B\"],[\"a\",\"a|b\",\"d\"],[\"g\",\"b|a\",\"c\"]]],[[{\"id\":\"f\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],2,[[\"b|a\",\"f\"]]],[[{\"id\":\"b|a\",\"createdAt\":\"2026-01-06T07:15:00Z\"}],2,[[\"b|a\"]]],[[{\"id\":\"e\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"a b\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"a|b\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],1,[[\"B\"],[\"a b\"],[\"a|b\"],[\"c\"],[\"a\"],[\"b\"],[\"d\"],[\"e\"]]],[[{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"f\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],2,[[\"B\",\"x|y|z\"],[\"b|a\",\"f\"]]],[[{\"id\":\"c\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-04T18:30:00Z\"}],3,[[\"b|a\",\"c\"]]],[[{\"id\":\"f\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-06T07:15:00Z\"}],2,[[\"f\",\"x|y|z\"]]],[[{\"id\":\"g\",\"createdAt\":\"2026-01-06T07:15:00Z\"}],4,[[\"g\"]]],[[{\"id\":\"b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-06T07:15:00Z\"}],2,[[\"g\",\"b\"],[\"d\"]]],[[{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-06T07:15:00Z\"}],3,[[\"x|y|z\"]]],[[{\"id\":\"c\",\"createdAt\":\"2026-01-06T07:15:00Z\"}],4,[[\"c\"]]],[[{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"e\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"a b\",\"createdAt\":\"2026-01-04T18:30:00Z\"}],3,[[\"d\",\"g\",\"x|y|z\"],[\"B\",\"a b\",\"b|a\"],[\"c\",\"e\"]]],[[],3,[[]]],[[{\"id\":\"c\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"a b\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-04T18:30:00Z\"}],1,[[\"a b\"],[\"B\"],[\"b|a\"],[\"c\"]]],[[{\"id\":\"a\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"a|b\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],1,[[\"g\"],[\"B\"],[\"a|b\"],[\"a\"]]],[[{\"id\":\"b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-04T18:30:00Z\"}],4,[[\"a\",\"b\",\"b|a\",\"B\"],[\"d\"]]],[[{\"id\":\"f\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"e\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],4,[[\"b|a\",\"d\",\"e\",\"f\"],[\"g\",\"b\"]]],[[{\"id\":\"e\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"f\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],4,[[\"B\",\"a\",\"b\",\"c\"],[\"d\",\"e\",\"f\",\"g\"],[\"x|y|z\"]]],[[{\"id\":\"c\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"f\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"e\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"b\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-04T18:30:00Z\"}],3,[[\"b\",\"b|a\",\"c\"],[\"d\",\"g\",\"x|y|z\"],[\"a\",\"e\",\"f\"]]],[[{\"id\":\"f\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"a b\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"e\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"d\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],4,[[\"e\",\"g\",\"B\",\"a b\"],[\"c\",\"d\",\"f\",\"b|a\"]]],[[{\"id\":\"b|a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"a\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"x|y|z\",\"createdAt\":\"2026-01-05T09:00:00Z\"},{\"id\":\"e\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"a b\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],3,[[\"e\",\"a\",\"a b\"],[\"b|a\",\"x|y|z\"]]],[[{\"id\":\"a|b\",\"createdAt\":\"2026-01-06T07:15:00Z\"},{\"id\":\"g\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"B\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"b|a\",\"createdAt\":\"2026-01-04T18:30:00Z\"},{\"id\":\"c\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],1,[[\"a|b\"],[\"c\"],[\"B\"],[\"b|a\"],[\"g\"]]],[[{\"id\":\"a\",\"createdAt\":\"2026-01-05T09:00:00Z\"}],2,[[\"a\"]]]];\n// Each case follows next from the first page to the last and lists the ids on every page.\nfor (const [items, limit, expected] of cases) {\n  const actual = [];\n  let after;\n  for (let i = 0; i < 100; i++) {\n    const page = listPage(items.map((x) => ({ ...x })), { limit, after });\n    actual.push(page.items.map((x) => x.id));\n    if (page.next === null) break;\n    after = page.next;\n  }\n  assert.deepEqual(actual, expected, 'items ' + JSON.stringify(items) + ', limit ' + limit + ': expected pages ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));\n}"
+        }
+      ],
+      "reference_solution": {
+        "order.js": "// Feed order: newest createdAt first. Items with the same createdAt are ordered by id,\n// in plain string order.\nfunction compareFeed(a, b) {\n  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;\n  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;\n}\n\nmodule.exports = { compareFeed };\n",
+        "cursor.js": "// A cursor names a position in the feed as \"<createdAt>|<id>\".\n// createdAt never contains \"|\", but an id may.\nfunction encodeCursor(item) {\n  return `${item.createdAt}|${item.id}`;\n}\n\nfunction decodeCursor(cursor) {\n  const bar = cursor.indexOf('|');\n  return { createdAt: cursor.slice(0, bar), id: cursor.slice(bar + 1) };\n}\n\nmodule.exports = { encodeCursor, decodeCursor };\n",
+        "pages.js": "const { compareFeed } = require('./order.js');\nconst { encodeCursor, decodeCursor } = require('./cursor.js');\n\nconst DEFAULT_LIMIT = 10;\nconst MAX_LIMIT = 50;\n\n// One page of the feed: { items, next }. options: { limit?, after? }.\nfunction listPage(items, options = {}) {\n  const limit = Math.min(options.limit ?? DEFAULT_LIMIT, MAX_LIMIT);\n  const feed = [...items].sort(compareFeed);\n  let start = 0;\n  if (options.after) {\n    const position = decodeCursor(options.after);\n    start = feed.findIndex((item) => compareFeed(item, position) > 0);\n    if (start === -1) start = feed.length;\n  }\n  const page = feed.slice(start, start + limit);\n  const next = start + limit < feed.length ? encodeCursor(page[page.length - 1]) : null;\n  return { items: page, next };\n}\n\nmodule.exports = { listPage };\n"
+      }
+    },
+    {
+      "id": 12,
+      "type": "extraction",
+      "input": "Read the booking emails below and return only a JSON object with exactly these keys:\n- booking_ref: the booking reference as written\n- segments: the flights after all changes, in travel order, as a list of { \"flight\", \"from\", \"to\", \"depart\", \"arrive\", \"duration_minutes\" } objects. flight is the flight number as written (for example \"NW 12\"). from and to are the three-letter airport codes. depart and arrive are local times as YYYY-MM-DDTHH:MM. duration_minutes is the flight time in minutes, as a number, worked out from the local times and the UTC offsets given in the emails.\n- total_minutes: the time from the first departure to the last arrival, in minutes, as a number\n\nMessages are listed newest first. When messages disagree, the most recent one wins.\n\nFrom: Northwind Air <bookings@northwind.example>\nSent: Wed 3 Dec 2025 08:12\nSubject: Schedule change for booking K7Q2XZ\n\nDear passenger, flight NW 470 from Frankfurt now departs at 22:40 and arrives in Toronto at 01:25 the next morning (local times). Your flight NW 1173 is not affected.\n\nFrom: Northwind Air <bookings@northwind.example>\nSent: Mon 24 Nov 2025 19:40\nSubject: Booking confirmation K7Q2XZ\n\nPassenger: R. Okafor\n\n  NW 1173  Lisbon (LIS) to Frankfurt (FRA)   Fri 12 Dec 2025   departs 06:15   arrives 10:10\n  NW 470   Frankfurt (FRA) to Toronto (YYZ)  Fri 12 Dec 2025   departs 11:50   arrives 14:35\n\nAll times are local. UTC offsets on these dates: Lisbon UTC+0, Frankfurt UTC+1, Toronto UTC−5.",
+      "starter_files": {
+        "answer.json": "{\"booking_ref\":\"K7Q2XZ\",\"segments\":[{\"flight\":\"NW 1173\",\"from\":\"LIS\",\"to\":\"FRA\",\"depart\":\"2025-12-12T06:15\",\"arrive\":\"2025-12-12T10:10\",\"duration_minutes\":175},{\"flight\":\"NW 470\",\"from\":\"FRA\",\"to\":\"YYZ\",\"depart\":\"2025-12-12T11:50\",\"arrive\":\"2025-12-12T14:35\",\"duration_minutes\":525}],\"total_minutes\":875}"
+      },
+      "tests": [
+        {
+          "field": "booking_ref",
+          "match": "exact"
+        },
+        {
+          "field": "segments",
+          "match": "exact"
+        },
+        {
+          "field": "total_minutes",
+          "match": "exact"
+        }
+      ],
+      "expected_json": {
+        "booking_ref": "K7Q2XZ",
+        "segments": [
+          {
+            "flight": "NW 1173",
+            "from": "LIS",
+            "to": "FRA",
+            "depart": "2025-12-12T06:15",
+            "arrive": "2025-12-12T10:10",
+            "duration_minutes": 175
+          },
+          {
+            "flight": "NW 470",
+            "from": "FRA",
+            "to": "YYZ",
+            "depart": "2025-12-12T22:40",
+            "arrive": "2025-12-13T01:25",
+            "duration_minutes": 525
+          }
+        ],
+        "total_minutes": 1450
+      },
+      "reference_solution": "{\"booking_ref\":\"K7Q2XZ\",\"segments\":[{\"flight\":\"NW 1173\",\"from\":\"LIS\",\"to\":\"FRA\",\"depart\":\"2025-12-12T06:15\",\"arrive\":\"2025-12-12T10:10\",\"duration_minutes\":175},{\"flight\":\"NW 470\",\"from\":\"FRA\",\"to\":\"YYZ\",\"depart\":\"2025-12-12T22:40\",\"arrive\":\"2025-12-13T01:25\",\"duration_minutes\":525}],\"total_minutes\":1450}"
     }
   ]
 }
